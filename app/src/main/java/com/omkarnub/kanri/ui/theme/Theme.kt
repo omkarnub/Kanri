@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -131,10 +132,7 @@ fun KanriTheme(
     val effectiveDynamicColor = dynamicColor ?: isDynamicEnabled
 
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-    val resolvedThemeMode = when (effectiveThemeMode) {
-        ThemeMode.SYSTEM -> if (systemDark) ThemeMode.DARK else ThemeMode.LIGHT
-        else -> effectiveThemeMode
-    }
+    val resolvedThemeMode = effectiveThemeMode
 
     val glassTokens = if (resolvedThemeMode == ThemeMode.GLASS) {
         remember(glassCustomization) {
@@ -149,7 +147,7 @@ fun KanriTheme(
     val isDark = when (resolvedThemeMode) {
         ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.GLASS -> true
         ThemeMode.LIGHT -> false
-        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.MATERIAL_YOU -> systemDark
     }
 
     val dynamicGlassColorScheme = remember(glassTokens) {
@@ -185,10 +183,14 @@ fun KanriTheme(
         )
     }
 
+    val useMaterialYou = resolvedThemeMode == ThemeMode.MATERIAL_YOU || effectiveDynamicColor
     val colorScheme = when {
         glassTokens != null -> dynamicGlassColorScheme
-        effectiveDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        resolvedThemeMode == ThemeMode.MATERIAL_YOU -> {
+            if (isDark) KanriDarkColorScheme else KanriLightColorScheme
         }
         resolvedThemeMode == ThemeMode.AMOLED -> KanriAmoledColorScheme
         resolvedThemeMode == ThemeMode.DARK -> KanriDarkColorScheme
@@ -215,7 +217,7 @@ fun KanriTheme(
                         ThemeMode.AMOLED -> android.graphics.Color.BLACK
                         ThemeMode.DARK -> android.graphics.Color.parseColor("#121212")
                         ThemeMode.LIGHT -> android.graphics.Color.parseColor("#FEFAEC")
-                        ThemeMode.SYSTEM -> if (!isDark) android.graphics.Color.parseColor("#FEFAEC") else android.graphics.Color.parseColor("#121212")
+                        ThemeMode.MATERIAL_YOU -> colorScheme.background.toArgb()
                     }
                     window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(windowBackdrop))
                 }

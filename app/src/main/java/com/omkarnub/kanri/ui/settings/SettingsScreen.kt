@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -87,6 +88,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +97,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -867,8 +871,31 @@ fun SettingsScreen(
     // -------------------------------------------------------------------------
     // Main Settings & Animated Sub-Screens (Smooth Push/Pop Spring Transitions)
     // -------------------------------------------------------------------------
+    var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = currentSubScreen == SettingsSubScreen.ROOT) { progressFlow ->
+        try {
+            progressFlow.collect { backEvent ->
+                predictiveBackProgress = backEvent.progress.coerceIn(0f, 1f)
+            }
+            predictiveBackProgress = 0f
+            onBack()
+        } catch (_: CancellationException) {
+            predictiveBackProgress = 0f
+        }
+    }
+
     AnimatedContent(
         targetState = currentSubScreen,
+        modifier = Modifier.graphicsLayer {
+            val p = predictiveBackProgress
+            if (p > 0f) {
+                val scale = 1f - (0.07f * p)
+                scaleX = scale
+                scaleY = scale
+                shape = RoundedCornerShape((24f * p).dp)
+                clip = true
+            }
+        },
         transitionSpec = {
             val isPush = targetState.depth >= initialState.depth
             if (isPush) {
@@ -955,7 +982,7 @@ fun SettingsScreen(
             // =================================================================
             SettingsGroup(title = "CUSTOMISATION") {
                 val themeLabel = when (currentThemeMode) {
-                    ThemeMode.SYSTEM -> "Follow System"
+                    ThemeMode.MATERIAL_YOU -> "Material You"
                     ThemeMode.LIGHT -> "Light Theme"
                     ThemeMode.DARK -> "Dark Theme"
                     ThemeMode.AMOLED -> "AMOLED Black"

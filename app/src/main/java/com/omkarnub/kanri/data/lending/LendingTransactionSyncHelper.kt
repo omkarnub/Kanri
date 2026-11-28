@@ -1,5 +1,7 @@
 ﻿package com.omkarnub.kanri.data.lending
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import com.omkarnub.kanri.data.db.CategoryDao
 import com.omkarnub.kanri.data.db.CategoryEntity
@@ -110,7 +112,7 @@ object LendingTransactionSyncHelper {
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
         }
         txId
     }
@@ -173,7 +175,7 @@ object LendingTransactionSyncHelper {
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
         }
         txId
     }
@@ -211,7 +213,7 @@ object LendingTransactionSyncHelper {
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
         }
     }
 
@@ -255,7 +257,7 @@ object LendingTransactionSyncHelper {
                 if (context != null) {
                     try {
                         KanriWidgetsUpdater.updateAllWidgets(context)
-                    } catch (_: Throwable) {}
+                    } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
                 }
             }
         }
@@ -270,7 +272,7 @@ object LendingTransactionSyncHelper {
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
         }
     }
 
@@ -284,7 +286,7 @@ object LendingTransactionSyncHelper {
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
         }
     }
 
@@ -336,7 +338,7 @@ object LendingTransactionSyncHelper {
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
         }
     }
 
@@ -447,7 +449,7 @@ object LendingTransactionSyncHelper {
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("LendingSync", "Non-fatal sync failure", e) }
         }
     }
 }

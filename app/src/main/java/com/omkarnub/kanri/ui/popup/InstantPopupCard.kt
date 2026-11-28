@@ -192,7 +192,7 @@ private fun ThemedInstantPopupCardContent(
     val currentThemeMode by themePrefs.themeModeFlow.collectAsState()
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val resolvedMode = when (currentThemeMode) {
-        ThemeMode.SYSTEM -> if (isSystemDark) ThemeMode.DARK else ThemeMode.LIGHT
+        ThemeMode.MATERIAL_YOU -> if (isSystemDark) ThemeMode.DARK else ThemeMode.LIGHT
         else -> currentThemeMode
     }
     val isGlass = resolvedMode == ThemeMode.GLASS

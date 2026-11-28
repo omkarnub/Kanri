@@ -21,11 +21,11 @@ object AppIconManager {
     fun getTargetActivityClass(iconStyle: AppIconStyle, themeMode: ThemeMode): Class<out MainActivity> {
         return when (iconStyle) {
             AppIconStyle.DARK -> when (themeMode) {
-                ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.GLASS, ThemeMode.SYSTEM -> MainActivityDarkDark::class.java
+                ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.GLASS, ThemeMode.MATERIAL_YOU -> MainActivityDarkDark::class.java
                 ThemeMode.LIGHT -> MainActivityDarkLight::class.java
             }
             AppIconStyle.LIGHT -> when (themeMode) {
-                ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.GLASS, ThemeMode.SYSTEM -> MainActivityLightDark::class.java
+                ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.GLASS, ThemeMode.MATERIAL_YOU -> MainActivityLightDark::class.java
                 ThemeMode.LIGHT -> MainActivityLightLight::class.java
             }
         }

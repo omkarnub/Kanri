@@ -40,6 +40,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -200,7 +206,62 @@ fun KanriFloatingDock(
                 .border(dockBorder, shape = pillShape)
         }
 
-        Box(modifier = pillModifier) {
+        val tabs = KanriTab.entries
+        val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+        val latestSelectedTab by rememberUpdatedState(selectedTab)
+        val latestOnTabSelected by rememberUpdatedState(onTabSelected)
+        val dockHaptics = rememberKanriHaptics()
+        var trackWidthPx by remember { mutableFloatStateOf(0f) }
+
+        val animatedTabIndex by animateFloatAsState(
+            targetValue = selectedIndex.toFloat(),
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 460f),
+            label = "dockSlidingPill"
+        )
+        val isLightDockSurface = tokens == null && dockTheme.activeContentColor != DarkOffWhite
+        val slidingPillColor = if (isLightDockSurface) {
+            Color(0xFF161616).copy(alpha = 0.08f)
+        } else {
+            Color.White.copy(alpha = 0.11f)
+        }
+
+        Box(
+            modifier = pillModifier
+                .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ ->
+                        val w = trackWidthPx
+                        if (w > 0f) {
+                            val idx = ((change.position.x / w) * tabs.size).toInt().coerceIn(0, tabs.lastIndex)
+                            val target = tabs[idx]
+                            if (target != latestSelectedTab) {
+                                dockHaptics.tick()
+                                latestOnTabSelected(target)
+                            }
+                        }
+                    }
+                }
+        ) {
+            // Fluid sliding active indicator pill (pure graphicsLayer translation, zero relayout)
+            if (trackWidthPx > 0f) {
+                val insetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 5.dp.toPx() }
+                val usableW = (trackWidthPx - insetPx * 2f).coerceAtLeast(1f)
+                val slotW = usableW / tabs.size
+                val slotWDp = with(androidx.compose.ui.platform.LocalDensity.current) { slotW.toDp() }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(vertical = 5.dp)
+                        .fillMaxHeight()
+                        .width(slotWDp)
+                        .graphicsLayer {
+                            translationX = insetPx + animatedTabIndex * slotW
+                        }
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(slidingPillColor)
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -208,7 +269,7 @@ fun KanriFloatingDock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                KanriTab.entries.forEach { tab ->
+                tabs.forEach { tab ->
                     DockTabItem(
                         tab = tab,
                         isSelected = selectedTab == tab,
@@ -266,7 +327,7 @@ private fun DockTabItem(
 
     val dotScale by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 460f),
         label = "tabDotScale"
     )
 

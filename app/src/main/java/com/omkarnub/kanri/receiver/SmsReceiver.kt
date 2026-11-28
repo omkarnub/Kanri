@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
+import com.omkarnub.kanri.BuildConfig
 import com.omkarnub.kanri.data.crash.CrashLogger
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.data.parser.DeduplicationResult
@@ -59,7 +60,7 @@ class SmsReceiver : BroadcastReceiver() {
             val carrierTimestamp = messages[0].timestampMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
 
             if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                Log.d(TAG, "SMS broadcast received from '$sender': $fullBody")
+                if (BuildConfig.DEBUG) Log.d(TAG, "SMS broadcast received (length=${fullBody.length})")
             }
 
             // 2. High-precision regex parse for amount, type, counterparty, bank, account, refNo, timestamp
@@ -161,7 +162,7 @@ class SmsReceiver : BroadcastReceiver() {
                         }
                         is DeduplicationResult.Enriched -> {
                             if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                                Log.i(TAG, "SMS enriched existing transaction ${result.id} with counterparty: ${result.updatedCounterparty}")
+                                if (BuildConfig.DEBUG) Log.i(TAG, "SMS enriched existing transaction ${result.id}")
                             } else {
                                 Log.i(TAG, "SMS enriched existing transaction ${result.id}")
                             }

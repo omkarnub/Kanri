@@ -7,14 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.20.1] - 2026-11-28
 
+### Added
+- **Multi-Entry Batch Logging ("Save & +") (`AddTransactionDialog.kt`)**: Added a `"Save & +"` action and confirmation pill that keeps Date, Type, Source, Wallet, and Category sticky for rapid consecutive entries.
+- **Predictive Back Gesture (`SettingsScreen.kt`)**: Added `PredictiveBackHandler` with smooth scale and corner-radius morphing on Android back gestures.
+
 ### Changed
-- **Floating Dock, Avatar Selector, Motion & Appearance Polish (`KanriFloatingDock.kt`, `KanriDockIcons.kt`, `KokonutAvatarSelector.kt`, `KokonutAvatarPicker.kt`, `ThemeSettingsScreen.kt`, `SettingsComponents.kt`, `KanriMotion.kt`)**:
+- **Floating Dock, Avatar Selector, Motion & Appearance Polish (`KanriFloatingDock.kt`, `KanriDockIcons.kt`, `KokonutAvatarSelector.kt`, `KokonutAvatarPicker.kt`, `ThemeSettingsScreen.kt`, `SettingsComponents.kt`, `KanriMotion.kt`, `HomeScreen.kt`, `LendingSegmentedControl.kt`, `KokonutSpoilerText.kt`)**:
   - Added a "Use Minimal Initials" option and theme-safe button colors in `KokonutAvatarSelector.kt`.
-  - Refined floating dock layout, icon spring animations (`KanriDockIcons.kt`, `KanriFloatingDock.kt`), `KanriMotion.kt` spring timings, and `ThemeSettingsScreen.kt` / `SettingsComponents.kt` styling.
+  - Refined floating dock layout, icon spring animations (`KanriDockIcons.kt`, `KanriFloatingDock.kt`), `KanriMotion.kt` spring timings, `LendingSegmentedControl.kt`, `KokonutSpoilerText.kt`, and `ThemeSettingsScreen.kt` / `SettingsComponents.kt` styling.
+- **Release Privacy Hardening (`proguard-rules.pro`)**: Added `-assumenosideeffects` rules to strip verbose, debug, and info `android.util.Log` calls in release builds.
 - Bumped version to `1.20.1` (Build 79).
 
 ### Fixed
-- Restored `MaterialTheme` import in `KokonutAvatarPicker.kt`.
+- **Coroutine Cancellation & Error Handling (`WalletRepository.kt`, `LendingTransactionSyncHelper.kt`, `SmsReceiver.kt`, `KanriNotificationListenerService.kt`)**: Properly rethrow `CancellationException` and log non-fatal widget/sync failures instead of swallowing `Throwable`.
+- **Compile & Imports**: Restored `MaterialTheme` import in `KokonutAvatarPicker.kt` and `PredictiveBackHandler` / `graphicsLayer` / `CancellationException` imports in `SettingsScreen.kt`.
 
 ## [1.20.0] - 2026-11-28
 

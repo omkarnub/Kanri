@@ -676,7 +676,7 @@ fun getKanriGlassTheme(
             )
         }
 
-        ThemeMode.DARK, ThemeMode.SYSTEM -> KanriGlassTheme(
+        ThemeMode.DARK, ThemeMode.MATERIAL_YOU -> KanriGlassTheme(
             glassBorder = BorderStroke(0.8.dp, Color(0x38FFFFFF)),
             activeContentColor = DarkOffWhite,
             inactiveContentColor = Color(0x99FFFFFF),

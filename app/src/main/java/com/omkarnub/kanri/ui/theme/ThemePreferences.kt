@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("System"),
+    MATERIAL_YOU("Material You"),
     LIGHT("Light"),
     DARK("Dark"),
     AMOLED("AMOLED Dark Mode"),
@@ -100,6 +100,7 @@ class ThemePreferences(context: Context) {
         val savedName = prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.name) ?: ThemeMode.DARK.name
         return when (savedName) {
             "GLASS_DARK", "GLASS_LIGHT", "GLASS" -> ThemeMode.GLASS
+            "SYSTEM", "MATERIAL_YOU" -> ThemeMode.MATERIAL_YOU
             else -> try {
                 ThemeMode.valueOf(savedName)
             } catch (_: Exception) {

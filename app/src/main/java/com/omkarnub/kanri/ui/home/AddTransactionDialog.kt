@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -42,7 +45,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -61,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -201,6 +208,10 @@ fun AddTransactionDialog(
     var transactionTimestamp by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
+    // Multi-entry batch state ("Save & +" keeps Date, Type, Source, Wallet & Category sticky)
+    var sessionSavedCount by remember { mutableIntStateOf(0) }
+    var lastSavedBanner by remember { mutableStateOf<String?>(null) }
+
     fun performDismiss() {
         if (!isVisible) return
         scope.launch {
@@ -230,6 +241,42 @@ fun AddTransactionDialog(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter
     ) {
+        // Quiet batch-entry confirmation pill (visible only when using "Save & +")
+        AnimatedVisibility(
+            visible = lastSavedBanner != null && isVisible,
+            enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { -it / 2 }),
+            exit = fadeOut(tween(160)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 14.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = lastSavedBanner.orEmpty(),
+                        fontFamily = GoogleSansFlex,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
         // 1. Semi-transparent backdrop scrim with click-outside dismiss
         Box(
             modifier = Modifier
@@ -253,7 +300,7 @@ fun AddTransactionDialog(
             visible = isVisible,
             enter = slideInVertically(
                 initialOffsetY = { it },
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f)
             ) + fadeIn(tween(180)),
             exit = slideOutVertically(
                 targetOffsetY = { it },
@@ -918,15 +965,65 @@ fun AddTransactionDialog(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            TextButton(onClick = {
-                                                haptics.tick()
-                                                performDismiss()
-                                            }) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (amount <= 0) {
+                                                        errorMessage = "Please enter an amount greater than 0"
+                                                        return@OutlinedButton
+                                                    }
+                                                    val savedAmt = amount
+                                                    val defaultNote = if (isDebit) "Expense" else "Income"
+                                                    var resolvedPayee = payeeText.ifBlank { defaultNote }
+                                                    if (!isDebit && isAllocateToGoalEnabled && selectedGoalId != null) {
+                                                        val chosenGoal = activeGoals.find { it.id == selectedGoalId }
+                                                        if (chosenGoal != null) {
+                                                            scope.launch(Dispatchers.IO) {
+                                                                val newTotal = chosenGoal.currentAmount + savedAmt
+                                                                val isDone = chosenGoal.targetAmount > 0 && newTotal >= chosenGoal.targetAmount
+                                                                db.savingsGoalDao().updateProgress(chosenGoal.id, newTotal, isDone)
+                                                                db.savingsGoalDao().insertContribution(
+                                                                    SavingsGoalContributionEntity(
+                                                                        goalId = chosenGoal.id,
+                                                                        amount = savedAmt,
+                                                                        timestamp = transactionTimestamp,
+                                                                        note = "Income: $resolvedPayee"
+                                                                    )
+                                                                )
+                                                            }
+                                                            val fmt = com.omkarnub.kanri.util.CurrencyUtils.formatCurrency(savedAmt, includeDecimals = false)
+                                                            resolvedPayee = "[Saved $fmt for ${chosenGoal.title}] $resolvedPayee"
+                                                        }
+                                                    }
+                                                    lastSelectedWalletSession = selectedWallet
+                                                    onConfirm(savedAmt, initialType, resolvedPayee, selectedSource, selectedCategoryId, selectedWallet, transactionTimestamp)
+                                                    haptics.success()
+                                                    sessionSavedCount += 1
+                                                    val formatted = com.omkarnub.kanri.util.CurrencyUtils.formatCurrency(savedAmt, includeDecimals = false)
+                                                    lastSavedBanner = "Saved $formatted • $sessionSavedCount added"
+                                                    // Smart partial reset: clear amount & note, keep Date/Wallet/Source/Category sticky
+                                                    amount = 0.0
+                                                    payeeText = ""
+                                                    errorMessage = null
+                                                    isAllocateToGoalEnabled = false
+                                                    currentStep = AddTransactionStep.AMOUNT_PAD
+                                                },
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Add,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
                                                 Text(
-                                                    text = "Cancel",
+                                                    text = "Save & +",
                                                     fontFamily = GoogleSansFlex,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    fontWeight = FontWeight.Medium
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 13.sp
                                                 )
                                             }
                                             Button(

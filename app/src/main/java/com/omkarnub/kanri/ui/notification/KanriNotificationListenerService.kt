@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.omkarnub.kanri.BuildConfig
 import com.omkarnub.kanri.data.crash.CrashLogger
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.data.parser.DeduplicationResult
@@ -122,7 +123,7 @@ class KanriNotificationListenerService : NotificationListenerService() {
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
 
         if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-            Log.d(TAG, "Intercepted payment notification from $packageName: Title='$title', Text='$text', BigText='$bigText'")
+            if (BuildConfig.DEBUG) Log.d(TAG, "Intercepted payment notification from $packageName")
         }
 
         serviceScope.launch(Dispatchers.Default) {
@@ -237,7 +238,7 @@ class KanriNotificationListenerService : NotificationListenerService() {
                     }
                     is DeduplicationResult.Enriched -> {
                         if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                            Log.i(TAG, "Notification enriched existing transaction ${result.id} with counterparty: ${result.updatedCounterparty}")
+                            if (BuildConfig.DEBUG) Log.i(TAG, "Notification enriched existing transaction ${result.id}")
                         } else {
                             Log.i(TAG, "Notification enriched existing transaction ${result.id}")
                         }

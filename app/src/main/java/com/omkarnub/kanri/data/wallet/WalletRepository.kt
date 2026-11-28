@@ -1,5 +1,7 @@
 package com.omkarnub.kanri.data.wallet
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import androidx.room.withTransaction
 import com.omkarnub.kanri.data.db.KanriDatabase
@@ -94,7 +96,7 @@ class WalletRepository(
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
     }
 
@@ -124,7 +126,7 @@ class WalletRepository(
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
     }
 
@@ -161,7 +163,7 @@ class WalletRepository(
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
 
         newOpening
@@ -210,7 +212,7 @@ class WalletRepository(
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
 
         insertedId
@@ -229,7 +231,7 @@ class WalletRepository(
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
     }
 
@@ -284,7 +286,7 @@ class WalletRepository(
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
     }
 
@@ -300,7 +302,7 @@ class WalletRepository(
         if (context != null) {
             try {
                 KanriWidgetsUpdater.updateAllWidgets(context)
-            } catch (_: Throwable) {}
+            } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
     }
 }

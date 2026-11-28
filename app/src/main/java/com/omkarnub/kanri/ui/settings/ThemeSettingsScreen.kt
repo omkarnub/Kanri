@@ -175,9 +175,9 @@ fun ThemeSettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             ThemePreviewCard(
-                                mode = ThemeMode.SYSTEM,
-                                isSelected = currentThemeMode == ThemeMode.SYSTEM,
-                                onClick = { themePrefs.themeMode = ThemeMode.SYSTEM },
+                                mode = ThemeMode.MATERIAL_YOU,
+                                isSelected = currentThemeMode == ThemeMode.MATERIAL_YOU,
+                                onClick = { themePrefs.themeMode = ThemeMode.MATERIAL_YOU },
                                 modifier = Modifier.weight(1f)
                             )
                             ThemePreviewCard(

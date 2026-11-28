@@ -26,6 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.IntOffset
 import com.omkarnub.kanri.util.rememberKanriHaptics
 
@@ -228,3 +235,28 @@ fun Modifier.kanriPressFeedback(
         )
 }
 
+/**
+ * Editorial scroll-edge alpha mask using BlendMode.DstIn so scrolling cards softly
+ * dissolve at the top and bottom edges instead of clipping harshly behind bars/dock.
+ */
+fun Modifier.kanriScrollEdgeFade(
+    topFade: Dp = 14.dp,
+    bottomFade: Dp = 32.dp
+): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val h = size.height
+        if (h <= 0f) return@drawWithContent
+        val topFrac = (topFade.toPx() / h).coerceIn(0f, 0.25f)
+        val botFrac = (bottomFade.toPx() / h).coerceIn(0f, 0.25f)
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to if (topFrac > 0f) Color.Transparent else Color.Black,
+                topFrac to Color.Black,
+                (1f - botFrac) to Color.Black,
+                1f to if (botFrac > 0f) Color.Transparent else Color.Black
+            ),
+            blendMode = BlendMode.DstIn
+        )
+    }

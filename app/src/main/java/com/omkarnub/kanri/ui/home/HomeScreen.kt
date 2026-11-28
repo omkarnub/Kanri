@@ -20,11 +20,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import com.omkarnub.kanri.ui.theme.KanriMotion
 import com.omkarnub.kanri.ui.theme.kanriPressFeedback
+import com.omkarnub.kanri.ui.theme.kanriScrollEdgeFade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.launch
@@ -445,14 +447,26 @@ fun HomeScreen(
             }
         }
 
+        val headerPillScope = rememberCoroutineScope()
+        val scrollMorphProgress by remember {
+            derivedStateOf {
+                ((homeScrollState.value - 260f) / 140f).coerceIn(0f, 1f)
+            }
+        }
+        val monthShortLabel = remember(state.currentMonthName) {
+            state.currentMonthName.take(3)
+        }
+
         Surface(
             modifier = modifier.fillMaxSize(),
             color = if (tokens != null) Color.Transparent else MaterialTheme.colorScheme.background
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
+                    .kanriScrollEdgeFade(topFade = 12.dp, bottomFade = 36.dp)
                     .verticalScroll(homeScrollState)
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -676,6 +690,49 @@ fun HomeScreen(
 
                 // Bottom spacing so content smoothly scrolls above the floating frosted dock
                 Spacer(modifier = Modifier.height(115.dp))
+            }
+
+                // Scroll-linked floating top-bar summary pill (pure graphicsLayer, tap to scroll top)
+                if (scrollMorphProgress > 0.01f) {
+                    val spentText = "${com.omkarnub.kanri.util.CurrencyUtils.formatCurrency(state.monthSpent, includeDecimals = false)} spent \u2022 $monthShortLabel"
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (tokens != null) tokens.cardSurface.copy(alpha = 0.84f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (tokens != null) tokens.borderEnd else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = 8.dp)
+                            .graphicsLayer {
+                                alpha = scrollMorphProgress
+                                translationY = (1f - scrollMorphProgress) * (-14.dp.toPx())
+                                scaleX = 0.96f + 0.04f * scrollMorphProgress
+                                scaleY = 0.96f + 0.04f * scrollMorphProgress
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                haptics.tick()
+                                headerPillScope.launch {
+                                    homeScrollState.animateScrollTo(0)
+                                }
+                            }
+                    ) {
+                        Text(
+                            text = spentText,
+                            fontFamily = com.omkarnub.kanri.ui.theme.GoogleSansFlex,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
+                }
             }
         }
     }

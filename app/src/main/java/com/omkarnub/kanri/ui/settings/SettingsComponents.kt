@@ -80,6 +80,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -422,17 +424,32 @@ fun ThemePreviewCard(
             Color(0xFFF5F5F7), // Text
             Color(0x2EFFFFFF)  // Dock
         )
-        ThemeMode.SYSTEM -> listOf(
-            Color(0xFF1B1B1F),
-            Color(0xFF28282E),
-            Color(0xFF383842),
-            Color(0xFFE5E5E8),
-            Color(0xFF1E1E24)
-        )
+        ThemeMode.MATERIAL_YOU -> {
+            val ctx = LocalContext.current
+            val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val dyn = if (sysDark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+                listOf(
+                    dyn.background,
+                    dyn.surfaceContainer,
+                    dyn.outlineVariant,
+                    dyn.primary,
+                    dyn.surfaceContainerHigh
+                )
+            } else {
+                listOf(
+                    Color(0xFF1B1D22),
+                    Color(0xFF262A32),
+                    Color(0xFF3A404D),
+                    Color(0xFFA8C7FA),
+                    Color(0xFF20242B)
+                )
+            }
+        }
     }
 
     val subtitle = when (mode) {
-        ThemeMode.SYSTEM -> "Follow Device"
+        ThemeMode.MATERIAL_YOU -> "Dynamic Colors"
         ThemeMode.LIGHT -> "Soft Cream"
         ThemeMode.DARK -> "Charcoal"
         ThemeMode.AMOLED -> "Pitch Black"
@@ -480,15 +497,7 @@ fun ThemePreviewCard(
                     }
                 }
 
-                // Clean diagonal light/dark split for System preview
-                if (mode == ThemeMode.SYSTEM) {
-                    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawRect(
-                            color = Color(0xFFFAF9F5),
-                            size = androidx.compose.ui.geometry.Size(size.width * 0.5f, size.height)
-                        )
-                    }
-                }
+
 
                 Column(
                     modifier = Modifier.fillMaxSize(),

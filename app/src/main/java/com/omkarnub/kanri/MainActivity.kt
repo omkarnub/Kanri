@@ -89,7 +89,7 @@ open class MainActivity : FragmentActivity() {
         val isLight = when (themePrefs.themeMode) {
             ThemeMode.LIGHT -> true
             ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.GLASS -> false
-            ThemeMode.SYSTEM -> {
+            ThemeMode.MATERIAL_YOU -> {
                 val nightModeFlags = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
                 nightModeFlags != android.content.res.Configuration.UI_MODE_NIGHT_YES
             }
@@ -104,7 +104,7 @@ open class MainActivity : FragmentActivity() {
             ThemeMode.AMOLED -> android.graphics.Color.BLACK
             ThemeMode.DARK -> android.graphics.Color.parseColor("#121212")
             ThemeMode.LIGHT -> android.graphics.Color.parseColor("#FEFAEC")
-            ThemeMode.SYSTEM -> if (isLight) android.graphics.Color.parseColor("#FEFAEC") else android.graphics.Color.parseColor("#121212")
+            ThemeMode.MATERIAL_YOU -> if (isLight) android.graphics.Color.parseColor("#FEFAEC") else android.graphics.Color.parseColor("#121212")
         }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(backdropColor))
         super.onCreate(savedInstanceState)

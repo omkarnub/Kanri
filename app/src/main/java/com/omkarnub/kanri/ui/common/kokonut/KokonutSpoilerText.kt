@@ -214,16 +214,32 @@ fun KokonutSpoilerText(
                 contentDescription = if (isRevealed) "Revealed balance" else "Hidden text. Activate to reveal."
             }
             .pointerInput(isRevealed) {
-                detectTapGestures { offset ->
-                    if (!isRevealed) {
-                        haptics.click()
-                        waveOrigin = offset
-                        waveStartTime = System.currentTimeMillis()
-                        isClearing = true
-                        isRevealed = true
-                        onRevealChange?.invoke(true)
+                detectTapGestures(
+                    onPress = { offset ->
+                        val downAt = System.currentTimeMillis()
+                        val wasHidden = !isRevealed
+                        if (wasHidden) {
+                            haptics.tick()
+                            waveOrigin = offset
+                            waveStartTime = downAt
+                            isClearing = true
+                            isRevealed = true
+                            onRevealChange?.invoke(true)
+                        }
+                        tryAwaitRelease()
+                        val heldMs = System.currentTimeMillis() - downAt
+                        if (wasHidden && heldMs >= 220L) {
+                            // Press-and-hold peek: automatically re-hide on finger release
+                            isRevealed = false
+                            onRevealChange?.invoke(false)
+                        } else if (!wasHidden && heldMs < 220L) {
+                            // Quick tap while already revealed: re-hide cleanly
+                            haptics.tick()
+                            isRevealed = false
+                            onRevealChange?.invoke(false)
+                        }
                     }
-                }
+                )
             }
             .onSizeChanged { size ->
                 val w = size.width.toFloat()
@@ -268,8 +284,8 @@ fun KokonutSpoilerText(
         if (showSpecks) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val dummy = frameTick // Triggers recomposition on frame tick
+                val now = System.currentTimeMillis()
                 for (s in specks) {
-                    val now = System.currentTimeMillis()
                     val fade = if (s.hitTime != 0L) {
                         (1f - (now - s.hitTime).toFloat() / SPOILER_FADE_MS).coerceIn(0f, 1f)
                     } else 1f
