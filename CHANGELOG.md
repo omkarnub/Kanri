@@ -5,6 +5,17 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.20.1] - 2026-11-28
+
+### Changed
+- **Floating Dock, Avatar Selector, Motion & Appearance Polish (`KanriFloatingDock.kt`, `KanriDockIcons.kt`, `KokonutAvatarSelector.kt`, `KokonutAvatarPicker.kt`, `ThemeSettingsScreen.kt`, `SettingsComponents.kt`, `KanriMotion.kt`)**:
+  - Added a "Use Minimal Initials" option and theme-safe button colors in `KokonutAvatarSelector.kt`.
+  - Refined floating dock layout, icon spring animations (`KanriDockIcons.kt`, `KanriFloatingDock.kt`), `KanriMotion.kt` spring timings, and `ThemeSettingsScreen.kt` / `SettingsComponents.kt` styling.
+- Bumped version to `1.20.1` (Build 79).
+
+### Fixed
+- Restored `MaterialTheme` import in `KokonutAvatarPicker.kt`.
+
 ## [1.20.0] - 2026-11-28
 
 ### Changed

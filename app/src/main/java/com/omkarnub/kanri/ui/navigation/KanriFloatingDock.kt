@@ -93,13 +93,13 @@ fun KanriFloatingDock(
         launch {
             dockEntrance.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f)
             )
         }
         launch {
             addButtonEntrance.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow)
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f)
             )
         }
     }
@@ -147,11 +147,7 @@ fun KanriFloatingDock(
                             .hazeEffect(state = hazeState, style = glassHazeStyle) {
                                 inputScale = HazeInputScale.Fixed(0.35f)
                             }
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(tokens.topSheenColor, Color.Transparent)
-                                )
-                            )
+
                     } else {
                         Modifier.background(dockGradient)
                     }
@@ -163,35 +159,24 @@ fun KanriFloatingDock(
                 )
         } else {
             val isDark = dockTheme.activeContentColor == DarkOffWhite
-            val dockBg = if (isDark) {
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF242428).copy(alpha = 0.88f),
-                        Color(0xFF141416).copy(alpha = 0.85f)
-                    )
-                )
-            } else {
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFFFFFFFF).copy(alpha = 0.92f),
-                        Color(0xFFFAF9F5).copy(alpha = 0.86f)
-                    )
+            val useDarkFrost = isDark && isBlurCapable && hazeState != null
+            val darkFrostStyle = remember {
+                HazeStyle(
+                    backgroundColor = Color(0xFF161618).copy(alpha = 0.34f),
+                    tint = HazeTint(Color.White.copy(alpha = 0.08f)),
+                    blurRadius = 18.dp,
+                    noiseFactor = 0f
                 )
             }
-            val dockBorder = if (isDark) {
-                BorderStroke(
-                    0.8.dp,
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.06f))
-                    )
-                )
+            val dockBg = if (isDark) {
+                Color(0xFF18181B).copy(alpha = 0.72f)
             } else {
-                BorderStroke(
-                    0.8.dp,
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.22f), Color(0xFF161616).copy(alpha = 0.12f))
-                    )
-                )
+                Color(0xFFFAF9F5).copy(alpha = 0.92f)
+            }
+            val dockBorder = if (isDark) {
+                BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+            } else {
+                BorderStroke(0.8.dp, Color(0xFF161616).copy(alpha = 0.10f))
             }
             Modifier
                 .weight(1f)
@@ -199,17 +184,19 @@ fun KanriFloatingDock(
                 .graphicsLayer {
                     translationY = (1f - dockEntrance.value) * 60.dp.toPx()
                     alpha = dockEntrance.value
-                    scaleX = 0.94f + 0.06f * dockEntrance.value
-                    scaleY = 0.94f + 0.06f * dockEntrance.value
+                    scaleX = 0.96f + 0.04f * dockEntrance.value
+                    scaleY = 0.96f + 0.04f * dockEntrance.value
                 }
-                .shadow(
-                    elevation = if (isDark) 12.dp else 6.dp,
-                    shape = pillShape,
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.08f),
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.20f else 0.04f)
-                )
                 .clip(pillShape)
-                .background(dockBg)
+                .then(
+                    if (useDarkFrost && hazeState != null) {
+                        Modifier.hazeEffect(state = hazeState, style = darkFrostStyle) {
+                            inputScale = HazeInputScale.Fixed(0.35f)
+                        }
+                    } else {
+                        Modifier.background(dockBg)
+                    }
+                )
                 .border(dockBorder, shape = pillShape)
         }
 
@@ -273,7 +260,7 @@ private fun DockTabItem(
 
     val iconScale by animateFloatAsState(
         targetValue = if (isSelected) 1.08f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f),
         label = "tabIconScale"
     )
 
@@ -398,7 +385,7 @@ private fun DockAddButton(
     val targetRotation = if (isAddMenuOpen) 45f else (if (isPressed) 45f else 0f)
     val rotation by animateFloatAsState(
         targetValue = targetRotation,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f),
         label = "addButtonRotation"
     )
 
@@ -432,11 +419,7 @@ private fun DockAddButton(
                         .hazeEffect(state = hazeState, style = glassHazeStyle) {
                             inputScale = HazeInputScale.Fixed(0.35f)
                         }
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(tokens.topSheenColor, Color.Transparent)
-                            )
-                        )
+
                 } else {
                     Modifier.background(dockGradient)
                 }
@@ -452,39 +435,40 @@ private fun DockAddButton(
             )
     } else {
         val isDark = dockTheme.activeContentColor == DarkOffWhite
-        val dockBg = if (isDark) {
-            Brush.verticalGradient(
-                listOf(Color(0xFF242428).copy(alpha = 0.88f), Color(0xFF141416).copy(alpha = 0.85f))
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(Color(0xFFFFFFFF).copy(alpha = 0.92f), Color(0xFFFAF9F5).copy(alpha = 0.86f))
+        val useDarkFrost = isDark && isBlurCapable && hazeState != null
+        val darkFrostStyle = remember {
+            HazeStyle(
+                backgroundColor = Color(0xFF161618).copy(alpha = 0.34f),
+                tint = HazeTint(Color.White.copy(alpha = 0.08f)),
+                blurRadius = 18.dp,
+                noiseFactor = 0f
             )
         }
-        val dockBorder = if (isDark) {
-            BorderStroke(
-                0.8.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.06f)))
-            )
+        val dockBg = if (isDark) {
+            Color(0xFF18181B).copy(alpha = 0.72f)
         } else {
-            BorderStroke(
-                0.8.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color(0xFF161616).copy(alpha = 0.12f)))
-            )
+            Color(0xFFFAF9F5).copy(alpha = 0.92f)
+        }
+        val dockBorder = if (isDark) {
+            BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+        } else {
+            BorderStroke(0.8.dp, Color(0xFF161616).copy(alpha = 0.10f))
         }
         modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(
-                elevation = if (isDark) 12.dp else 6.dp,
-                shape = CircleShape,
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.08f),
-                ambientColor = Color.Black.copy(alpha = if (isDark) 0.20f else 0.04f)
-            )
             .clip(CircleShape)
-            .background(dockBg)
+            .then(
+                if (useDarkFrost && hazeState != null) {
+                    Modifier.hazeEffect(state = hazeState, style = darkFrostStyle) {
+                        inputScale = HazeInputScale.Fixed(0.35f)
+                    }
+                } else {
+                    Modifier.background(dockBg)
+                }
+            )
             .border(dockBorder, shape = CircleShape)
             .clickable(
                 interactionSource = interactionSource,

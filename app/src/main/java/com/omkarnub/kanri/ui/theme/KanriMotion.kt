@@ -56,34 +56,34 @@ object KanriMotion {
     val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
 
     // MARK: - Spring Physics Specs
-    /** Fast and tight spring for button touches and micro-interactions */
+    /** Critically-damped iOS-style spring for tactile presses (zero overshoot) */
     val PressSpring = spring<Float>(
-        dampingRatio = 0.82f,
-        stiffness = Spring.StiffnessMedium
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 520f
     )
 
-    /** Snappy spring for cards, popups, and dialog entrances */
+    /** Critically-damped fluid spring for cards, popups, and dialog entrances */
     val SnappySpring = spring<Float>(
-        dampingRatio = 0.78f,
-        stiffness = Spring.StiffnessMediumLow
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 380f
     )
 
-    /** Subtle bouncy spring for selection dots and icon toggles */
+    /** Smooth critically-damped spring for selection indicators and toggles (zero bounce) */
     val BouncySpring = spring<Float>(
-        dampingRatio = 0.70f,
-        stiffness = Spring.StiffnessMedium
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 440f
     )
 
-    /** Critically damped spring (zero overshoot) for large layout translations */
+    /** Critically-damped spring (zero overshoot) for large layout translations */
     val SmoothSlideSpring = spring<IntOffset>(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow
+        stiffness = 360f
     )
 
-    /** Horizontal slide spring for interruptible screen push/pop and tab transitions */
+    /** iOS-style critically-damped horizontal glide for push/pop and tab transitions */
     val SlideSpring = spring<IntOffset>(
-        dampingRatio = 0.86f,
-        stiffness = Spring.StiffnessMediumLow
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 380f
     )
 
     // MARK: - Durations
@@ -144,10 +144,10 @@ object KanriMotion {
      */
     fun dialogEnter(): EnterTransition {
         return scaleIn(
-            initialScale = 0.94f,
-            animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
+            initialScale = 0.96f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)
         ) + fadeIn(
-            animationSpec = tween(durationMillis = 180, easing = EaseOut)
+            animationSpec = tween(durationMillis = 200, easing = EaseDrawer)
         )
     }
 
@@ -171,14 +171,14 @@ object KanriMotion {
         val exitOffset = if (isForward) -1 else 1
 
         val enter = slideInHorizontally(
-            initialOffsetX = { fullWidth -> (fullWidth * 0.18f * enterOffset).toInt() },
+            initialOffsetX = { fullWidth -> (fullWidth * 0.08f * enterOffset).toInt() },
             animationSpec = SlideSpring
         ) + fadeIn(
             animationSpec = tween(durationMillis = 180, easing = EaseOut)
         )
 
         val exit = slideOutHorizontally(
-            targetOffsetX = { fullWidth -> (fullWidth * 0.12f * exitOffset).toInt() },
+            targetOffsetX = { fullWidth -> (fullWidth * 0.06f * exitOffset).toInt() },
             animationSpec = SlideSpring
         ) + fadeOut(
             animationSpec = tween(durationMillis = 140, easing = EaseOut)

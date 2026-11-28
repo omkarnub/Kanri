@@ -460,7 +460,7 @@ fun ThemePreviewCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(108.dp)
+                    .height(86.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(bgColor)
                     .border(0.8.dp, cardBorder, RoundedCornerShape(10.dp))
@@ -518,7 +518,7 @@ fun ThemePreviewCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(40.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(cardColor)
                             .border(0.8.dp, cardBorder, RoundedCornerShape(6.dp))
@@ -621,7 +621,6 @@ fun ThemePreviewCard(
             level = if (isSelected) GlassLevel.Strong else GlassLevel.Blur,
             shape = RoundedCornerShape(16.dp),
             modifier = modifier
-                .width(96.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .selectable(
                     selected = isSelected,
@@ -635,7 +634,7 @@ fun ThemePreviewCard(
                     contentDescription = "${mode.label} theme"
                 }
                 .border(
-                    width = if (isSelected) 2.dp else (tokens.borderWidth.takeIf { it > 0.dp } ?: 1.dp),
+                    width = if (isSelected) 1.5.dp else (tokens.borderWidth.takeIf { it > 0.dp } ?: 0.8.dp),
                     color = cardBorderColor,
                     shape = RoundedCornerShape(16.dp)
                 )
@@ -645,7 +644,6 @@ fun ThemePreviewCard(
     } else {
         Card(
             modifier = modifier
-                .width(96.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .selectable(
                     selected = isSelected,
@@ -666,7 +664,7 @@ fun ThemePreviewCard(
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                 }
             ),
-            border = BorderStroke(if (isSelected) 2.dp else 1.dp, cardBorderColor)
+            border = BorderStroke(if (isSelected) 1.5.dp else 0.8.dp, cardBorderColor)
         ) {
             cardContent()
         }

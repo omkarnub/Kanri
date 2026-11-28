@@ -251,46 +251,33 @@ fun LendBorrowDockIcon(
     size: Dp = 22.dp
 ) {
     val animScale = remember { Animatable(1f) }
-    val topArrowShift = remember { Animatable(0f) }
-    val bottomArrowShift = remember { Animatable(0f) }
+    val arrowGlide = remember { Animatable(0f) }
 
     LaunchedEffect(isSelected) {
         if (isSelected) {
             launch {
                 animScale.animateTo(
-                    targetValue = 1.08f,
-                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+                    targetValue = 1.05f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f)
                 )
             }
             launch {
-                topArrowShift.animateTo(
-                    targetValue = 2.0f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
-                )
-            }
-            launch {
-                bottomArrowShift.animateTo(
-                    targetValue = -2.0f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+                arrowGlide.animateTo(
+                    targetValue = 1.2f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)
                 )
             }
         } else {
             launch {
                 animScale.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
                 )
             }
             launch {
-                topArrowShift.animateTo(
+                arrowGlide.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
-                )
-            }
-            launch {
-                bottomArrowShift.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
                 )
             }
         }
@@ -304,54 +291,48 @@ fun LendBorrowDockIcon(
                 scaleY = animScale.value
             }
     ) {
-        val strokeWidth = (if (isSelected) 2.4.dp else 1.8.dp).toPx()
+        val strokeWidth = (if (isSelected) 2.1.dp else 1.75.dp).toPx()
+        val strokeStyle = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
         val totalW = size.toPx()
         val totalH = size.toPx()
+        val headDelta = 3.0.dp.toPx()
+        val glidePx = arrowGlide.value.dp.toPx()
 
-        val topShiftPx = topArrowShift.value.dp.toPx()
-        val bottomShiftPx = bottomArrowShift.value.dp.toPx()
-
-        // Top Arrow: pointing right (Lent)
-        val topY = totalH * 0.38f
+        // Top Arrow: pointing right (Lent) — stays safely inside canvas bounds with crisp stroke chevron
+        val topY = totalH * 0.34f
+        val topStartX = totalW * 0.18f + glidePx
+        val topEndX = totalW * 0.78f + glidePx
         drawLine(
             color = tint,
-            start = Offset(totalW * 0.18f + topShiftPx, topY),
-            end = Offset(totalW * 0.78f + topShiftPx, topY),
+            start = Offset(topStartX, topY),
+            end = Offset(topEndX, topY),
             strokeWidth = strokeWidth,
             cap = StrokeCap.Round
         )
         val topArrowHead = Path().apply {
-            moveTo(totalW * 0.62f + topShiftPx, topY - 3.5.dp.toPx())
-            lineTo(totalW * 0.78f + topShiftPx, topY)
-            lineTo(totalW * 0.62f + topShiftPx, topY + 3.5.dp.toPx())
-            if (isSelected) close()
+            moveTo(topEndX - headDelta, topY - headDelta)
+            lineTo(topEndX, topY)
+            lineTo(topEndX - headDelta, topY + headDelta)
         }
-        drawPath(
-            path = topArrowHead,
-            color = tint,
-            style = if (isSelected) Fill else Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
+        drawPath(path = topArrowHead, color = tint, style = strokeStyle)
 
         // Bottom Arrow: pointing left (Borrowed)
-        val bottomY = totalH * 0.64f
+        val bottomY = totalH * 0.66f
+        val bottomStartX = totalW * 0.82f - glidePx
+        val bottomEndX = totalW * 0.22f - glidePx
         drawLine(
             color = tint,
-            start = Offset(totalW * 0.82f + bottomShiftPx, bottomY),
-            end = Offset(totalW * 0.22f + bottomShiftPx, bottomY),
+            start = Offset(bottomStartX, bottomY),
+            end = Offset(bottomEndX, bottomY),
             strokeWidth = strokeWidth,
             cap = StrokeCap.Round
         )
         val bottomArrowHead = Path().apply {
-            moveTo(totalW * 0.38f + bottomShiftPx, bottomY - 3.5.dp.toPx())
-            lineTo(totalW * 0.22f + bottomShiftPx, bottomY)
-            lineTo(totalW * 0.38f + bottomShiftPx, bottomY + 3.5.dp.toPx())
-            if (isSelected) close()
+            moveTo(bottomEndX + headDelta, bottomY - headDelta)
+            lineTo(bottomEndX, bottomY)
+            lineTo(bottomEndX + headDelta, bottomY + headDelta)
         }
-        drawPath(
-            path = bottomArrowHead,
-            color = tint,
-            style = if (isSelected) Fill else Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
+        drawPath(path = bottomArrowHead, color = tint, style = strokeStyle)
     }
 }
 

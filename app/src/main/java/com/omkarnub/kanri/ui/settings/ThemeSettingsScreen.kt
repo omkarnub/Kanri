@@ -13,7 +13,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -145,37 +143,50 @@ fun ThemeSettingsScreen(
                         modifier = Modifier.padding(start = 4.dp)
                     )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        ThemePreviewCard(
-                            mode = ThemeMode.DARK,
-                            isSelected = currentThemeMode == ThemeMode.DARK,
-                            onClick = { themePrefs.themeMode = ThemeMode.DARK }
-                        )
-                        ThemePreviewCard(
-                            mode = ThemeMode.AMOLED,
-                            isSelected = currentThemeMode == ThemeMode.AMOLED,
-                            onClick = { themePrefs.themeMode = ThemeMode.AMOLED }
-                        )
-                        ThemePreviewCard(
-                            mode = ThemeMode.LIGHT,
-                            isSelected = currentThemeMode == ThemeMode.LIGHT,
-                            onClick = { themePrefs.themeMode = ThemeMode.LIGHT }
-                        )
-                        ThemePreviewCard(
-                            mode = ThemeMode.SYSTEM,
-                            isSelected = currentThemeMode == ThemeMode.SYSTEM,
-                            onClick = { themePrefs.themeMode = ThemeMode.SYSTEM }
-                        )
-                        ThemePreviewCard(
-                            mode = ThemeMode.GLASS,
-                            isSelected = currentThemeMode == ThemeMode.GLASS,
-                            onClick = { themePrefs.themeMode = ThemeMode.GLASS }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ThemePreviewCard(
+                                mode = ThemeMode.DARK,
+                                isSelected = currentThemeMode == ThemeMode.DARK,
+                                onClick = { themePrefs.themeMode = ThemeMode.DARK },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ThemePreviewCard(
+                                mode = ThemeMode.AMOLED,
+                                isSelected = currentThemeMode == ThemeMode.AMOLED,
+                                onClick = { themePrefs.themeMode = ThemeMode.AMOLED },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ThemePreviewCard(
+                                mode = ThemeMode.LIGHT,
+                                isSelected = currentThemeMode == ThemeMode.LIGHT,
+                                onClick = { themePrefs.themeMode = ThemeMode.LIGHT },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ThemePreviewCard(
+                                mode = ThemeMode.SYSTEM,
+                                isSelected = currentThemeMode == ThemeMode.SYSTEM,
+                                onClick = { themePrefs.themeMode = ThemeMode.SYSTEM },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ThemePreviewCard(
+                                mode = ThemeMode.GLASS,
+                                isSelected = currentThemeMode == ThemeMode.GLASS,
+                                onClick = { themePrefs.themeMode = ThemeMode.GLASS },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -344,9 +355,9 @@ private fun BackdropRowItem(
             androidx.compose.animation.AnimatedVisibility(
                 visible = isSelected,
                 enter = scaleIn(
-                    initialScale = 0.7f,
-                    animationSpec = KanriMotion.BouncySpring
-                ) + fadeIn(tween(120)),
+                    initialScale = 0.85f,
+                    animationSpec = tween(KanriMotion.DurationFast, easing = KanriMotion.EaseDrawer)
+                ) + fadeIn(tween(KanriMotion.DurationFast, easing = KanriMotion.EaseDrawer)),
                 exit = scaleOut(targetScale = 0.7f, animationSpec = tween(100)) + fadeOut(tween(100))
             ) {
                 Box(

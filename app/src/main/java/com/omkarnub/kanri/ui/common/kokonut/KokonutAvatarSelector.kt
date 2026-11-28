@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -295,7 +296,34 @@ fun KokonutAvatarSelectorDialog(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Save Avatar Button
+            // Minimal Initials Option
+            OutlinedButton(
+                onClick = {
+                    haptics.click()
+                    val userPrefs = UserProfilePreferences.getInstance(context)
+                    userPrefs.removeProfilePhoto()
+                    userPrefs.avatarVariant = UserProfilePreferences.AVATAR_VARIANT_INITIALS
+                    onDismiss()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    0.8.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
+            ) {
+                Text(
+                    text = "Use Minimal Initials",
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Save Avatar Button (theme-safe across Dark, AMOLED, Light, System & Glass)
             Button(
                 onClick = {
                     selectedPreset?.let { preset ->
@@ -307,18 +335,19 @@ fun KokonutAvatarSelectorDialog(
                         onDismiss()
                     }
                 },
+                enabled = selectedPreset != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (tokens?.isDark == true) Color(0xFFEDEDED) else Color(0xFF171717),
-                    contentColor = if (tokens?.isDark == true) Color(0xFF121212) else Color.White
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Text(
                     text = "Apply Selected Avatar",
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }

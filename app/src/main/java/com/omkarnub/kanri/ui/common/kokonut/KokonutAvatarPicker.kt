@@ -629,11 +629,13 @@ fun KokonutAvatarPicker(
     val context = LocalContext.current
 
     var displayName by remember { mutableStateOf(initialName) }
+    var useInitials by remember { mutableStateOf(initialVariant < 0) }
+    val baseVariant = if (initialVariant < 0) 0 else initialVariant
     var selectedSlot by remember { mutableIntStateOf(0) }
     val slots = remember {
         mutableStateListOf<Int>().apply {
             for (i in 0 until AVATAR_SLOT_COUNT) {
-                add(initialVariant + i * 7)
+                add(baseVariant + i * 7)
             }
         }
     }
@@ -698,6 +700,7 @@ fun KokonutAvatarPicker(
     }
 
     fun spinBy(steps: Int) {
+        useInitials = false
         customPhotoPath = null
         isSpinning = true
         haptics.click()
@@ -711,6 +714,7 @@ fun KokonutAvatarPicker(
     }
 
     fun chooseSlot(idx: Int) {
+        useInitials = false
         customPhotoPath = null
         if (isSpinning) {
             scope.launch { angleAnim.snapTo(0f) }
@@ -740,12 +744,13 @@ fun KokonutAvatarPicker(
     } else if (tokens != null && !forceLight) {
         modifier.fillMaxWidth().kanriGlass(level = GlassLevel.Blur, shape = RoundedCornerShape(20.dp))
     } else {
+        val cardBg = if (dark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
+        val cardBorder = if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f) else Color(0xFF141414).copy(alpha = 0.10f)
         modifier
             .fillMaxWidth()
-            .shadow(2.dp, RoundedCornerShape(20.dp), spotColor = Color.Black.copy(alpha = 0.05f))
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.90f))
-            .border(1.dp, Color(0xFF141414).copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .background(cardBg)
+            .border(0.8.dp, cardBorder, RoundedCornerShape(22.dp))
     }
 
     Box(modifier = cardModifier) {
@@ -872,7 +877,7 @@ fun KokonutAvatarPicker(
                         val p0 = Offset(cx + sin(a) * rInner, cy - cos(a) * rInner)
                         val p1 = Offset(cx + sin(a) * rOuter, cy - cos(a) * rOuter)
                         val tickColor = if (useGlassCard) {
-                            if (isLong) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.40f)
+                            if (useGlassCard || dark) (if (isLong) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.22f)) else (if (isLong) Color(0xFF18181B).copy(alpha = 0.45f) else Color(0xFF18181B).copy(alpha = 0.18f))
                         } else {
                             if (dark) (if (isLong) Zinc500 else Zinc700) else (if (isLong) Zinc500 else Zinc300)
                         }
@@ -1209,7 +1214,7 @@ fun KokonutAvatarPicker(
                     )
                     .clickable(enabled = isNameValid) {
                         haptics.click()
-                        onComplete(displayName.trim(), shownVariant, customPhotoPath)
+                        onComplete(displayName.trim(), if (useInitials && customPhotoPath == null) UserProfilePreferences.AVATAR_VARIANT_INITIALS else shownVariant, customPhotoPath)
                     },
                 contentAlignment = Alignment.Center
             ) {
