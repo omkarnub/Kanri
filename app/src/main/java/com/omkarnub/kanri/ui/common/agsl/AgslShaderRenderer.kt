@@ -31,29 +31,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /**
- * Single constant for background resolution scaling.
- * 0.5x scaling slashes fragment shading by 75% (from 2.6M fragments to 650K on 1080x2400 displays)
- * and upscales via GPU hardware bilinear texture filtering.
+ * 0.5x resolution scaling slashes fragment shading by 75% (from 2.6M to 650K fragments on 1080x2400)
+ * and upscales via GPU hardware bilinear filtering.
  */
 private const val SHADER_RESOLUTION_SCALE = 0.5f
 
 /**
  * Hardware-accelerated native AGSL background composable for Android 13+ (API 33+).
  *
- * Implements full Mali GPU optimization:
- * - A: Shader created once with remember(agslSource), cached brush, no allocations in draw path.
- * - B: Phase isolation: time read strictly inside drawWithCache scope.
- * - C: Layer isolation: isolated graphicsLayer with CompositingStrategy.Offscreen so UI draws never dirty the shader.
- * - D: Precomputed aspect ratio uniform (u_aspect) hoisted out of per-pixel math.
- * - E: 0.5x resolution scaling target with GPU bilinear upscale.
- * - H: Paced 30 FPS update cadence paused during touches and flings.
- * - I: Android Lifecycle observation: pauses completely when app is paused/stopped.
+ * Zero-recomposition design:
+ * - Reads volatile MainActivity.isUserInteracting directly inside the coroutine loop (never Compose State).
+ * - Advances timeVal strictly in the draw phase inside drawWithCache -> onDrawBehind.
+ * - Isolates the shader in an Offscreen graphicsLayer so foreground UI never dirties it.
+ * - Respects lifecycle pause, Animate Background toggle, battery saver, and screen-off state.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 fun AgslShaderBackground(
     backgroundType: GlassBackgroundType,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shouldAnimate: Boolean = true
 ) {
     val agslSource = remember(backgroundType) {
         AgslShaderLibrary.getAgslSource(backgroundType)
@@ -80,16 +77,18 @@ fun AgslShaderBackground(
         }
     }
 
-    var timeVal by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(backgroundType, isResumed) {
-        if (!isResumed) return@LaunchedEffect
+    var timeVal by remember(backgroundType) { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(backgroundType, isResumed, shouldAnimate) {
+        if (!isResumed || !shouldAnimate) return@LaunchedEffect
         var lastTime = SystemClock.uptimeMillis()
         while (isActive) {
-            delay(33L) // 30 FPS steady cadence
+            delay(33L) // Smooth 30 FPS ambient cadence
             val now = SystemClock.uptimeMillis()
             val dt = ((now - lastTime) / 1000f).coerceIn(0f, 0.1f)
             lastTime = now
-            if (!MainActivity.isUserInteracting.value) {
+            // Volatile read: zero recomposition when touching or scrolling
+            if (!MainActivity.isUserInteracting) {
                 timeVal += dt
             }
         }
@@ -103,7 +102,6 @@ fun AgslShaderBackground(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
-                // Layer isolation: foreground UI animations/draws will not trigger shader redraws
                 compositingStrategy = CompositingStrategy.Offscreen
             }
             .layout { measurable, constraints ->
@@ -120,7 +118,7 @@ fun AgslShaderBackground(
                 }
             }
             .drawWithCache {
-                val aspect = size.width / size.height
+                val aspect = if (size.height > 0f) size.width / size.height else 0.5625f
                 onDrawBehind {
                     runtimeShader.setFloatUniform("u_resolution", size.width, size.height)
                     runtimeShader.setFloatUniform("u_aspect", aspect)

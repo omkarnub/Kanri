@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1290,6 +1291,33 @@ fun KanriUserAvatar(
                 )
                 return@Box
             }
+        }
+
+        if (variant < 0) {
+            val initials = remember(name) {
+                val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                when {
+                    parts.size >= 2 -> "${parts[0].first().uppercaseChar()}${parts[1].first().uppercaseChar()}"
+                    parts.size == 1 -> parts[0].first().uppercaseChar().toString()
+                    else -> "K"
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = initials,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.5.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            return@Box
         }
 
         val seed = remember(name, variant) { avatarSeed(name, variant) }

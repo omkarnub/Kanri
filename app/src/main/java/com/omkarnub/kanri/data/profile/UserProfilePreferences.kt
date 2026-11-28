@@ -41,6 +41,7 @@ class UserProfilePreferences(context: Context) {
         private const val KEY_LAST_BIRTHDAY_NOTIFIED_YEAR = "key_last_birthday_notified_year"
         private const val PROFILE_IMAGE_FILENAME = "kanri_profile_avatar.jpg"
         private const val DEFAULT_NAME = "Alex"
+        const val AVATAR_VARIANT_INITIALS = -1
 
         @Volatile
         private var INSTANCE: UserProfilePreferences? = null
@@ -98,7 +99,7 @@ class UserProfilePreferences(context: Context) {
             _profilePhotoPathFlow.value = value
         }
 
-    private fun loadAvatarVariant(): Int = prefs.getInt(KEY_AVATAR_VARIANT, 0)
+    private fun loadAvatarVariant(): Int = prefs.getInt(KEY_AVATAR_VARIANT, AVATAR_VARIANT_INITIALS)
 
     var avatarVariant: Int
         get() = loadAvatarVariant()
@@ -191,6 +192,6 @@ class UserProfilePreferences(context: Context) {
         _userNameFlow.value = DEFAULT_NAME
         _userDobFlow.value = ""
         _profilePhotoPathFlow.value = null
-        _avatarVariantFlow.value = 0
+        _avatarVariantFlow.value = AVATAR_VARIANT_INITIALS
     }
 }

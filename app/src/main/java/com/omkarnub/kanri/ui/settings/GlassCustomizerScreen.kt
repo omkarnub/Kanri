@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,6 +39,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -63,7 +63,10 @@ import com.omkarnub.kanri.ui.theme.GoogleSansFlex
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.ui.theme.Panchang
 import com.omkarnub.kanri.ui.theme.ThemePreferences
+import com.omkarnub.kanri.ui.theme.createCustomGlassTokens
 import com.omkarnub.kanri.util.rememberKanriHaptics
+import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,22 +80,30 @@ fun GlassCustomizerScreen(
     val themePrefs = remember { ThemePreferences.getInstance(context) }
     val savedCustomization by themePrefs.glassCustomizationFlow.collectAsState()
 
-    var config by remember(savedCustomization) { mutableStateOf(savedCustomization) }
+    // Local draft state keeps slider drags locked at 120 FPS without hammering SharedPreferences
+    var config by remember { mutableStateOf(savedCustomization) }
 
-    fun updateConfig(newConfig: GlassCustomization) {
+    // Throttled live sync for blurRadiusDp so KanriBackdropHost updates the single pre-blurred layer smoothly
+    LaunchedEffect(config.blurRadiusDp) {
+        if (abs(config.blurRadiusDp - savedCustomization.blurRadiusDp) >= 0.5f) {
+            delay(50L)
+            themePrefs.glassCustomization = config
+        }
+    }
+
+    fun persistConfig(newConfig: GlassCustomization) {
         config = newConfig
         themePrefs.glassCustomization = newConfig
     }
 
     BackHandler {
+        themePrefs.glassCustomization = config
         onBack()
     }
 
-    val liveTokens = remember(config) { com.omkarnub.kanri.ui.theme.createCustomGlassTokens(config) }
+    val liveTokens = remember(config) { createCustomGlassTokens(config) }
 
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalKanriGlass provides liveTokens
-    ) {
+    CompositionLocalProvider(LocalKanriGlass provides liveTokens) {
         val tokens = LocalKanriGlass.current
 
         Scaffold(
@@ -115,6 +126,7 @@ fun GlassCustomizerScreen(
                     navigationIcon = {
                         IconButton(onClick = {
                             haptics.click()
+                            themePrefs.glassCustomization = config
                             onBack()
                         }) {
                             Icon(
@@ -137,7 +149,7 @@ fun GlassCustomizerScreen(
             ) {
                 item {
                     Text(
-                        text = "Adjust the sliders below to fine-tune blur depth, translucency tint, specular edge reflections, and corner roundness.",
+                        text = "Fine-tune frosted blur depth, tint balance, border opacity, and corner roundness.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 20.sp
@@ -152,11 +164,14 @@ fun GlassCustomizerScreen(
                         valueText = "${config.blurRadiusDp.roundToInt()} dp",
                         icon = Icons.Default.BlurOn,
                         value = config.blurRadiusDp,
-                        valueRange = 0f..50f,
+                        valueRange = 0f..36f,
                         config = config,
                         onValueChange = { newValue ->
+                            config = config.copy(blurRadiusDp = newValue)
+                        },
+                        onValueChangeFinished = {
                             haptics.tick()
-                            updateConfig(config.copy(blurRadiusDp = newValue))
+                            persistConfig(config)
                         }
                     )
                 }
@@ -165,7 +180,7 @@ fun GlassCustomizerScreen(
                 item {
                     val tintValue = config.tintLightness
                     val tintText = when {
-                        kotlin.math.abs(tintValue) <= 0.04f -> "No tint"
+                        abs(tintValue) <= 0.04f -> "No tint"
                         tintValue < -0.04f -> "Dark ${(-tintValue * 100).roundToInt()}%"
                         else -> "Light ${(tintValue * 100).roundToInt()}%"
                     }
@@ -178,8 +193,11 @@ fun GlassCustomizerScreen(
                         valueRange = -1.0f..1.0f,
                         config = config,
                         onValueChange = { newValue ->
+                            config = config.copy(tintLightness = newValue)
+                        },
+                        onValueChangeFinished = {
                             haptics.tick()
-                            updateConfig(config.copy(tintLightness = newValue))
+                            persistConfig(config)
                         },
                         extraContent = {
                             Row(
@@ -193,16 +211,16 @@ fun GlassCustomizerScreen(
                                     isSelected = tintValue <= -0.35f,
                                     onClick = {
                                         haptics.click()
-                                        updateConfig(config.copy(tintLightness = -0.50f))
+                                        persistConfig(config.copy(tintLightness = -0.50f))
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
                                 QuickTintOptionButton(
                                     label = "No tint (0%)",
-                                    isSelected = kotlin.math.abs(tintValue) <= 0.04f,
+                                    isSelected = abs(tintValue) <= 0.04f,
                                     onClick = {
                                         haptics.click()
-                                        updateConfig(config.copy(tintLightness = 0.0f))
+                                        persistConfig(config.copy(tintLightness = 0.0f))
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -211,7 +229,7 @@ fun GlassCustomizerScreen(
                                     isSelected = tintValue >= 0.35f,
                                     onClick = {
                                         haptics.click()
-                                        updateConfig(config.copy(tintLightness = 0.50f))
+                                        persistConfig(config.copy(tintLightness = 0.50f))
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -223,17 +241,20 @@ fun GlassCustomizerScreen(
                 // 3. Border & Edge Shine
                 item {
                     GlassSliderControlCard(
-                        title = "Border & edge shine",
-                        subtitle = "Highlights card edges with specular luminance",
+                        title = "Border opacity",
+                        subtitle = "Controls the hairline border around glass surfaces",
                         valueText = "${(config.borderOpacity * 100).roundToInt()}%",
                         icon = Icons.Default.BorderColor,
                         value = config.borderOpacity,
                         valueRange = 0.0f..0.70f,
                         config = config,
                         onValueChange = { newValue ->
-                            haptics.tick()
                             val newWidth = if (newValue < 0.10f) 0.8f else 1.0f
-                            updateConfig(config.copy(borderOpacity = newValue, borderWidthDp = newWidth))
+                            config = config.copy(borderOpacity = newValue, borderWidthDp = newWidth)
+                        },
+                        onValueChangeFinished = {
+                            haptics.tick()
+                            persistConfig(config)
                         }
                     )
                 }
@@ -249,8 +270,11 @@ fun GlassCustomizerScreen(
                         valueRange = 10f..32f,
                         config = config,
                         onValueChange = { newValue ->
+                            config = config.copy(cornerRadiusDp = newValue)
+                        },
+                        onValueChangeFinished = {
                             haptics.tick()
-                            updateConfig(config.copy(cornerRadiusDp = newValue))
+                            persistConfig(config)
                         }
                     )
                 }
@@ -261,11 +285,10 @@ fun GlassCustomizerScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Reset to default button
                         OutlinedButton(
                             onClick = {
                                 haptics.warning()
-                                updateConfig(GlassPresets.DEFAULT)
+                                persistConfig(GlassPresets.DEFAULT)
                             },
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -285,11 +308,10 @@ fun GlassCustomizerScreen(
                             )
                         }
 
-                        // Save & Exit button
                         Button(
                             onClick = {
                                 haptics.success()
-                                updateConfig(config)
+                                persistConfig(config)
                                 onBack()
                             },
                             shape = RoundedCornerShape(14.dp),
@@ -327,6 +349,7 @@ private fun GlassSliderControlCard(
     valueRange: ClosedFloatingPointRange<Float>,
     config: GlassCustomization,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
     extraContent: (@Composable () -> Unit)? = null
 ) {
@@ -393,6 +416,7 @@ private fun GlassSliderControlCard(
             Slider(
                 value = value,
                 onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
                 valueRange = valueRange,
                 colors = SliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,

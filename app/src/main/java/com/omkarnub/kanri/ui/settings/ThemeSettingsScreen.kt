@@ -2,13 +2,16 @@ package com.omkarnub.kanri.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,18 +33,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,6 +63,8 @@ import androidx.compose.ui.unit.sp
 import com.omkarnub.kanri.ui.common.GlassBackgroundType
 import com.omkarnub.kanri.ui.common.GlassLevel
 import com.omkarnub.kanri.ui.common.KanriGlassCard
+import com.omkarnub.kanri.ui.theme.GoogleSansFlex
+import com.omkarnub.kanri.ui.theme.KanriMotion
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.ui.theme.Panchang
 import com.omkarnub.kanri.ui.theme.ThemeMode
@@ -85,9 +86,7 @@ fun ThemeSettingsScreen(
     val activeShader by themePrefs.glassBackgroundFlow.collectAsState()
     val isBackgroundAnimationEnabled by themePrefs.animateBackgroundFlow.collectAsState()
 
-    BackHandler {
-        onBack()
-    }
+    BackHandler { onBack() }
 
     val tokens = LocalKanriGlass.current
 
@@ -98,12 +97,12 @@ fun ThemeSettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "THEMES",
+                        text = "APPEARANCE",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = Panchang,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp,
-                            fontSize = 15.sp
+                            letterSpacing = 1.4.sp,
+                            fontSize = 14.5.sp
                         ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -128,47 +127,30 @@ fun ThemeSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 44.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // Section 1: Theme Mode Selection
+            // Section 1: Minimal Theme Mode Strip
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "SELECT THEME",
+                        text = "THEME",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = Panchang,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp
+                            fontFamily = GoogleSansFlex,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp,
+                            fontSize = 11.sp
                         ),
-                        color = MaterialTheme.colorScheme.primary
+                        color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp)
                     )
 
-                    Text(
-                        text = "Choose your preferred interface theme. Settings apply instantly across the whole app.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // 5 Theme Cards Row (Horizontal scrollable)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        ThemePreviewCard(
-                            mode = ThemeMode.SYSTEM,
-                            isSelected = currentThemeMode == ThemeMode.SYSTEM,
-                            onClick = { themePrefs.themeMode = ThemeMode.SYSTEM }
-                        )
-                        ThemePreviewCard(
-                            mode = ThemeMode.LIGHT,
-                            isSelected = currentThemeMode == ThemeMode.LIGHT,
-                            onClick = { themePrefs.themeMode = ThemeMode.LIGHT }
-                        )
                         ThemePreviewCard(
                             mode = ThemeMode.DARK,
                             isSelected = currentThemeMode == ThemeMode.DARK,
@@ -180,6 +162,16 @@ fun ThemeSettingsScreen(
                             onClick = { themePrefs.themeMode = ThemeMode.AMOLED }
                         )
                         ThemePreviewCard(
+                            mode = ThemeMode.LIGHT,
+                            isSelected = currentThemeMode == ThemeMode.LIGHT,
+                            onClick = { themePrefs.themeMode = ThemeMode.LIGHT }
+                        )
+                        ThemePreviewCard(
+                            mode = ThemeMode.SYSTEM,
+                            isSelected = currentThemeMode == ThemeMode.SYSTEM,
+                            onClick = { themePrefs.themeMode = ThemeMode.SYSTEM }
+                        )
+                        ThemePreviewCard(
                             mode = ThemeMode.GLASS,
                             isSelected = currentThemeMode == ThemeMode.GLASS,
                             onClick = { themePrefs.themeMode = ThemeMode.GLASS }
@@ -188,62 +180,102 @@ fun ThemeSettingsScreen(
                 }
             }
 
-            // Section 2: Glass Theme Options (Live Shaders Side-by-Side + Glass Customiser)
+            // Section 2: Glass Controls & Minimal Backdrop List
             item {
                 AnimatedVisibility(
                     visible = currentThemeMode == ThemeMode.GLASS,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
+                    enter = expandVertically(
+                        animationSpec = tween(KanriMotion.DurationNormal, easing = KanriMotion.EaseOut)
+                    ) + fadeIn(
+                        animationSpec = tween(KanriMotion.DurationNormal, easing = KanriMotion.EaseOut)
+                    ),
+                    exit = shrinkVertically(
+                        animationSpec = tween(KanriMotion.DurationFast, easing = KanriMotion.EaseOut)
+                    ) + fadeOut(
+                        animationSpec = tween(KanriMotion.DurationFast, easing = KanriMotion.EaseOut)
+                    )
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            thickness = 1.dp
-                        )
-
-                        // Customise Glass Components entry button
-                        CustomiseGlassRow(
-                            onClick = {
-                                haptics.click()
-                                onNavigateToGlassCustomizer()
-                            }
-                        )
-
-                        // Live Shader Backgrounds Header
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "LIVE SHADER BACKGROUNDS",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = Panchang,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.2.sp
-                                ),
-                                color = MaterialTheme.colorScheme.primary
+                    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                        // Grouped Glass Controls
+                        SettingsGroup(title = "GLASS") {
+                            SettingsRow(
+                                title = "Customise glass",
+                                subtitle = "Blur depth, tint, border opacity, and corners",
+                                icon = Icons.Default.Tune,
+                                onClick = onNavigateToGlassCustomizer
                             )
-                            Text(
-                                text = "Select an animated WebGL background rendered live beneath translucent frosted glass.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                title = "Animate background",
+                                subtitle = "Pause motion to save battery",
+                                icon = Icons.Default.PlayCircleOutline,
+                                checked = isBackgroundAnimationEnabled,
+                                onCheckedChange = { themePrefs.isBackgroundAnimationEnabled = it }
                             )
                         }
 
-                        // Animate background toggle
-                        SettingsSwitchRow(
-                            title = "Animate background",
-                            subtitle = "Saves battery and keeps the app smooth on slower devices.",
-                            icon = Icons.Default.AutoAwesome,
-                            checked = isBackgroundAnimationEnabled,
-                            onCheckedChange = { themePrefs.isBackgroundAnimationEnabled = it }
-                        )
+                        // Grouped Minimal Backdrop List (single clean container, zero redundant buttons)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "BACKGROUNDS",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = GoogleSansFlex,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.1.sp,
+                                    fontSize = 11.sp
+                                ),
+                                color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
 
-                        // Shader backgrounds list view (single column, no previews, Apply button beside each)
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            GlassBackgroundType.entries.forEach { shaderType ->
-                                ShaderListItem(
-                                    type = shaderType,
-                                    isSelected = activeShader == shaderType,
-                                    onApply = { themePrefs.glassBackground = shaderType }
-                                )
+                            val listContent = @Composable {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                ) {
+                                    val entries = GlassBackgroundType.entries
+                                    entries.forEachIndexed { index, shaderType ->
+                                        BackdropRowItem(
+                                            type = shaderType,
+                                            isSelected = activeShader == shaderType,
+                                            onSelect = {
+                                                haptics.click()
+                                                themePrefs.glassBackground = shaderType
+                                            }
+                                        )
+                                        if (index < entries.lastIndex) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                thickness = 0.5.dp,
+                                                color = tokens?.borderStart?.copy(alpha = 0.14f)
+                                                    ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (tokens != null) {
+                                KanriGlassCard(
+                                    level = GlassLevel.Blur,
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    listContent()
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        0.8.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    listContent()
+                                }
                             }
                         }
                     }
@@ -254,215 +286,84 @@ fun ThemeSettingsScreen(
 }
 
 @Composable
-private fun CustomiseGlassRow(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val tokens = LocalKanriGlass.current
-    val rowContent = @Composable {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(),
-                    onClick = onClick
-                )
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                modifier = Modifier.size(42.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Customise glass components",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Adjust frosted blur, glass tint, edge shine, and corner curvature",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
-            }
-
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-
-    if (tokens != null) {
-        KanriGlassCard(
-            level = GlassLevel.Blur,
-            modifier = modifier.fillMaxWidth()
-        ) {
-            rowContent()
-        }
-    } else {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = modifier.fillMaxWidth()
-        ) {
-            rowContent()
-        }
-    }
-}
-
-@Composable
-private fun ShaderListItem(
+private fun BackdropRowItem(
     type: GlassBackgroundType,
     isSelected: Boolean,
-    onApply: () -> Unit,
+    onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptics = rememberKanriHaptics()
     val tokens = LocalKanriGlass.current
+    val titleColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
+        } else {
+            (tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.86f)
+        },
+        animationSpec = tween(durationMillis = KanriMotion.DurationFast),
+        label = "backdrop_title_color"
+    )
 
-    val itemContent = @Composable {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(),
-                    onClick = {
-                        haptics.click()
-                        onApply()
-                    }
-                )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(),
+                onClick = onSelect
+            )
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = type.displayName,
+                fontFamily = GoogleSansFlex,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 14.5.sp,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = getShaderDescription(type),
+                fontFamily = GoogleSansFlex,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Box(
+            modifier = Modifier.size(22.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isSelected,
+                enter = scaleIn(
+                    initialScale = 0.7f,
+                    animationSpec = KanriMotion.BouncySpring
+                ) + fadeIn(tween(120)),
+                exit = scaleOut(targetScale = 0.7f, animationSpec = tween(100)) + fadeOut(tween(100))
             ) {
-                Text(
-                    text = type.displayName,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.5.sp
-                    ),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = getShaderDescription(type),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (isSelected) {
-                Button(
-                    onClick = {
-                        haptics.click()
-                        onApply()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp)
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Applied",
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Applied",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    )
-                }
-            } else {
-                OutlinedButton(
-                    onClick = {
-                        haptics.click()
-                        onApply()
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp)
-                ) {
-                    Text(
-                        text = "Apply",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
+                        contentDescription = "Selected",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
-        }
-    }
-
-    if (tokens != null) {
-        KanriGlassCard(
-            level = if (isSelected) GlassLevel.Strong else GlassLevel.Blur,
-            shape = RoundedCornerShape(14.dp),
-            modifier = modifier
-                .fillMaxWidth()
-                .border(
-                    width = if (isSelected) 1.5.dp else (tokens.borderWidth.takeIf { it > 0.dp } ?: 1.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else (tokens.borderEnd.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    shape = RoundedCornerShape(14.dp)
-                )
-        ) {
-            itemContent()
-        }
-    } else {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(
-                if (isSelected) 1.5.dp else 1.dp,
-                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            ),
-            modifier = modifier.fillMaxWidth()
-        ) {
-            itemContent()
         }
     }
 }

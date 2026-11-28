@@ -7,7 +7,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.room.withTransaction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,24 +16,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.lifecycleScope
+import androidx.room.withTransaction
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.data.db.LendingEntity
 import com.omkarnub.kanri.data.db.TransactionEntity
 import com.omkarnub.kanri.data.wallet.WalletPreferences
 import com.omkarnub.kanri.data.wallet.WalletResolver
-import com.omkarnub.kanri.ui.common.GlassBackdrop
 import com.omkarnub.kanri.ui.common.LocalHazeState
-import com.omkarnub.kanri.ui.common.applyWindowBlur
 import com.omkarnub.kanri.ui.home.AddTransactionDialog
 import com.omkarnub.kanri.ui.lending.SplitExpenseEntryDialog
 import com.omkarnub.kanri.ui.theme.KanriTheme
-import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.widget.KanriWidgetActions
 import com.omkarnub.kanri.widget.KanriWidgetsUpdater
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -42,9 +36,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Translucent dialog activity launched directly from home screen widgets.
- * Keeps the user on their home screen with a transparent window background,
- * presenting the tactile numpad and full manual entry workflow without
- * launching the main app.
+ * Uses native Android 12+ SurfaceFlinger window blur (FLAG_BLUR_BEHIND) directly over
+ * the user's launcher wallpaper — zero WebView cold-start delay.
  */
 class QuickEntryActivity : ComponentActivity() {
 
@@ -56,7 +49,7 @@ class QuickEntryActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             val params = window.attributes
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-            params.blurBehindRadius = (45 * resources.displayMetrics.density).toInt().coerceIn(30, 200)
+            params.blurBehindRadius = (36 * resources.displayMetrics.density).toInt().coerceIn(24, 160)
             window.attributes = params
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -76,33 +69,13 @@ class QuickEntryActivity : ComponentActivity() {
                     db.lendingDao().getAllRecords().map { list -> list.map { it.personName }.distinct() }
                 }
                 val peopleList by peopleListFlow.collectAsState(initial = emptyList())
-                val glassTokens = LocalKanriGlass.current
-                val quickHazeState = remember { HazeState() }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Transparent)
                 ) {
-                    if (glassTokens != null) {
-                        // Ambient glass backdrop layer at subtle opacity so wallpaper shines through,
-                        // while providing Haze a rich colorful source to blur into frosted glass
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .hazeSource(quickHazeState)
-                        ) {
-                            GlassBackdrop(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = 0.40f }
-                            )
-                        }
-                    }
-
-                    CompositionLocalProvider(
-                        LocalHazeState provides (if (glassTokens != null) quickHazeState else null)
-                    ) {
+                    CompositionLocalProvider(LocalHazeState provides null) {
                         if (isSplit) {
                             SplitExpenseEntryDialog(
                                 onDismiss = { finish() },
@@ -113,7 +86,7 @@ class QuickEntryActivity : ComponentActivity() {
                                     saveSplitAsBorrower(payerName, userShare, eventDesc)
                                 },
                                 existingPeople = peopleList,
-                                hazeState = if (glassTokens != null) quickHazeState else null
+                                hazeState = null
                             )
                         } else {
                             AddTransactionDialog(
@@ -133,7 +106,7 @@ class QuickEntryActivity : ComponentActivity() {
                                     } catch (_: Exception) {}
                                     finish()
                                 },
-                                hazeState = if (glassTokens != null) quickHazeState else null
+                                hazeState = null
                             )
                         }
                     }
@@ -256,4 +229,3 @@ class QuickEntryActivity : ComponentActivity() {
         }
     }
 }
-

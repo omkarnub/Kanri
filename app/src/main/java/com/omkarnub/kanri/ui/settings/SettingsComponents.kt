@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -193,7 +195,12 @@ fun SettingsRow(
     val haptics = rememberKanriHaptics()
     val primaryColor = MaterialTheme.colorScheme.primary
 
-    val resolvedIconTint = iconTint ?: (tokens?.accent ?: primaryColor)
+    val resolvedIconTint = iconTint ?: (tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.85f)
+    val resolvedIconBg = if (iconTint != null) {
+        iconTint.copy(alpha = 0.10f)
+    } else {
+        (tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.06f)
+    }
     val titleTextColor = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
     val subtitleTextColor = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -220,7 +227,7 @@ fun SettingsRow(
         if (icon != null) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = resolvedIconTint.copy(alpha = 0.12f),
+                color = resolvedIconBg,
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -283,7 +290,8 @@ fun SettingsSwitchRow(
     val haptics = rememberKanriHaptics()
     val primaryColor = MaterialTheme.colorScheme.primary
 
-    val resolvedIconTint = tokens?.accent ?: primaryColor
+    val resolvedIconTint = (tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.85f)
+    val resolvedIconBg = (tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.06f)
     val titleTextColor = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
     val subtitleTextColor = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -308,7 +316,7 @@ fun SettingsSwitchRow(
         if (icon != null) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = resolvedIconTint.copy(alpha = 0.12f),
+                color = resolvedIconBg,
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -364,8 +372,8 @@ fun SettingsDivider(
 ) {
     val tokens = LocalKanriGlass.current
     HorizontalDivider(
-        modifier = modifier.padding(start = 66.dp, end = 16.dp),
-        thickness = 0.8.dp,
+        modifier = modifier.padding(start = 64.dp, end = 16.dp),
+        thickness = 0.5.dp,
         color = tokens?.borderStart?.copy(alpha = 0.15f)
             ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     )
@@ -431,11 +439,15 @@ fun ThemePreviewCard(
         ThemeMode.GLASS -> "Frosted Glass"
     }
 
-    val cardBorderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        tokens?.borderEnd ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    }
+    val cardBorderColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            tokens?.borderEnd ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "theme_card_border"
+    )
 
     val cardContent = @Composable {
         Column(
@@ -454,34 +466,26 @@ fun ThemePreviewCard(
                     .border(0.8.dp, cardBorder, RoundedCornerShape(10.dp))
                     .padding(6.dp)
             ) {
-                // Glass frosted glow
+                // Subtle monochrome frosted depth for Glass preview
                 if (mode == ThemeMode.GLASS) {
                     androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
+                        drawRect(
+                            brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color(0xFF38BDF8).copy(alpha = 0.35f),
-                                    Color(0xFF818CF8).copy(alpha = 0.15f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * 0.4f, size.height * 0.35f),
-                                radius = size.width * 0.85f
-                            ),
-                            radius = size.width * 0.85f,
-                            center = Offset(size.width * 0.4f, size.height * 0.35f)
+                                    Color(0xFF1F242D),
+                                    Color(0xFF12151B)
+                                )
+                            )
                         )
                     }
                 }
 
-                // System auto split indicator
+                // Clean diagonal light/dark split for System preview
                 if (mode == ThemeMode.SYSTEM) {
                     androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color(0xFFFFB74D).copy(alpha = 0.25f), Color.Transparent),
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, size.height)
-                            )
+                        drawRect(
+                            color = Color(0xFFFAF9F5),
+                            size = androidx.compose.ui.geometry.Size(size.width * 0.5f, size.height)
                         )
                     }
                 }

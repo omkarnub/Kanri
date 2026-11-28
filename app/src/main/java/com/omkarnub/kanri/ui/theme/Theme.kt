@@ -113,39 +113,6 @@ private val KanriLightColorScheme = lightColorScheme(
     outlineVariant = LightOutlineVariant
 )
 
-/** Glass Scheme (Transparent background & surfaces so backdrop and glass cards render cleanly) */
-private val KanriGlassColorScheme = darkColorScheme(
-    primary = GlassTokens.accent,
-    onPrimary = GlassTokens.onAccent,
-    primaryContainer = Color.White.copy(alpha = 0.12f),
-    onPrimaryContainer = GlassTokens.accent,
-    secondary = GlassTokens.textSecondary,
-    onSecondary = GlassTokens.textPrimary,
-    secondaryContainer = Color.White.copy(alpha = 0.08f),
-    onSecondaryContainer = GlassTokens.textPrimary,
-    tertiary = GlassTokens.credit,
-    onTertiary = GlassTokens.onAccent,
-    tertiaryContainer = Color.White.copy(alpha = 0.08f),
-    onTertiaryContainer = GlassTokens.credit,
-    background = Color.Transparent,
-    onBackground = GlassTokens.textPrimary,
-    surface = Color.White.copy(alpha = 0.07f),
-    onSurface = GlassTokens.textPrimary,
-    surfaceVariant = Color.White.copy(alpha = 0.09f),
-    onSurfaceVariant = GlassTokens.textSecondary,
-    surfaceContainer = Color.White.copy(alpha = 0.07f),
-    surfaceContainerHigh = Color.White.copy(alpha = 0.10f),
-    surfaceContainerHighest = Color.White.copy(alpha = 0.14f),
-    surfaceContainerLow = Color.White.copy(alpha = 0.05f),
-    surfaceContainerLowest = Color.White.copy(alpha = 0.03f),
-    surfaceDim = Color.White.copy(alpha = 0.04f),
-    surfaceBright = Color.White.copy(alpha = 0.12f),
-    inverseSurface = Color(0xFFEDEDED),
-    inverseOnSurface = Color(0xFF121212),
-    outline = GlassTokens.borderStart,
-    outlineVariant = GlassTokens.borderEnd
-)
-
 @Composable
 fun KanriTheme(
     themeMode: ThemeMode? = null,
@@ -153,11 +120,12 @@ fun KanriTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val themePrefs = ThemePreferences.getInstance(context)
+    val themePrefs = remember(context) { ThemePreferences.getInstance(context) }
 
     val currentThemeMode by themePrefs.themeModeFlow.collectAsState()
     val isDynamicEnabled by themePrefs.dynamicColorFlow.collectAsState()
     val glassCustomization by themePrefs.glassCustomizationFlow.collectAsState()
+    val reduceTransparency by themePrefs.reduceTransparencyFlow.collectAsState()
 
     val effectiveThemeMode = themeMode ?: currentThemeMode
     val effectiveDynamicColor = dynamicColor ?: isDynamicEnabled
@@ -173,6 +141,10 @@ fun KanriTheme(
             createCustomGlassTokens(glassCustomization)
         }
     } else null
+
+    val glassCapabilities = remember(context, reduceTransparency) {
+        GlassCapabilities.resolve(context, reduceTransparency)
+    }
 
     val isDark = when (resolvedThemeMode) {
         ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.GLASS -> true
@@ -233,7 +205,7 @@ fun KanriTheme(
                 insetsController.isAppearanceLightNavigationBars = !isDark
 
                 val isQuickEntry = view.context.javaClass.simpleName == "QuickEntryActivity" ||
-                        view.context.packageName?.let { view.context.javaClass.name.contains("QuickEntryActivity") } == true
+                    view.context.javaClass.name.contains("QuickEntryActivity")
 
                 if (isQuickEntry) {
                     window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
@@ -260,6 +232,7 @@ fun KanriTheme(
 
     CompositionLocalProvider(
         LocalKanriGlass provides glassTokens,
+        LocalGlassCapabilities provides glassCapabilities,
         LocalIsDarkTheme provides isDark,
         LocalTextSelectionColors provides textSelectionColors
     ) {

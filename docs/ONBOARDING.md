@@ -1,13 +1,18 @@
 # Kanri Onboarding & Stepper System
 
-Current Version: **1.19.7** (Build 74)
+Current Version: **1.20.0** (Build 78)
 
 ## 1. Overview
 The Kanri onboarding experience guides new users through permissions, personal profile configuration, and security settings with transparency, privacy assurances, and immediate tactile feedback.
 
+- **Splash Screen Brand Intro (`KanriSplashScreen.kt`)**:
+  - Restored the staggered Panchang **KANRI** wordmark reveal with animated underline rule and staggered exit handoff, without the geometric emblem.
+- **Wordmark-Only Brand Identity (`KanriIntroLogo.kt`, `panchang_dark.xml`, `panchang_light.xml`, `ic_launcher_monochrome.xml`, `ic_notification.xml`)**:
+  - Removed the geometric emblem across launcher icons, notification icons, PDF statements, splash screen, and onboarding slides, restoring the clean centered Panchang **KANRI** wordmark.
+
 In version 1.19.5:
 - **Splash Screen Brand Intro Integration (`KanriSplashScreen.kt`, `KanriIntroLogo.kt`)**:
-  - The iconic Scene 0 `KanriIntroLogo` choreography (landing emblem, smooth settle to the left, kinetic Panchang letters rising up) is now unified as the application splash screen reveal. Enhanced with `customInkColor` and `scaleFactor = 1.25f`.
+  - Unified the splash screen reveal with the Panchang **KANRI** brand wordmark.
 
 In version 1.18.7:
 - **Centered Lower-River Painting Integration (`PaintingPermissionView`)**:
@@ -85,12 +90,10 @@ The onboarding sequence consists of a Hero intro followed by 7 setup slides, wit
 
 ---
 
-## 4. ChapterPlayer Kinetic Intro Logo (`KanriIntroLogo.kt`)
-On Slide 0 (Hero slide), the logo presents an expressive, physics-driven kinetic entrance inspired by ChapterPlayer:
-1. **Monogram Emblem Center Landing**: The pure black official Kanri geometric mark lands large in the center with exponential ease (`scale 1.85 -> 1.50`, `CubicBezierEasing(0.16f, 1f, 0.3f, 1f)`).
-2. **Settle & Extend to Left**: Translates horizontally from canvas center to lockup left (`scale 1.50 -> 1.00`, `CubicBezierEasing(0.25f, 1f, 0.35f, 1f)`).
-3. **Kinetic Typography Stagger**: The pure black letters **K - A - N - R - I** in Panchang font rise and sharpen beside the emblem (`+16dp` offset, staggered at 65ms intervals).
-4. **Organic Breathing**: A subtle, slow push-in (`scale 1.0 -> 1.02`) keeps the lockup alive with the flowing landscape.
+## 4. Kinetic Intro Wordmark (`KanriIntroLogo.kt`)
+On Slide 0 (Hero slide), the centered Panchang **KANRI** wordmark presents an expressive kinetic entrance:
+1. **Kinetic Typography Stagger**: The pure black letters **K - A - N - R - I** rise and sharpen sequentially (`eExpo` deceleration, staggered at 45ms intervals) centered on the canvas.
+2. **Organic Breathing**: A subtle, slow push-in (`scale 1.0 -> 1.03`) keeps the wordmark alive with the flowing landscape.
 
 ---
 

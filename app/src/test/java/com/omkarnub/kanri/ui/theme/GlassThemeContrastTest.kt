@@ -1,17 +1,15 @@
 package com.omkarnub.kanri.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.omkarnub.kanri.ui.common.GlassBackgroundType
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
 
 /**
- * JVM unit test validating WCAG contrast compliance for Kanri's Glass Dark and Glass Light themes.
- *
- * Requirements:
- * - Body text >= 4.5:1
- * - Large text & amounts >= 4.5:1 minimum (aiming for 7:1)
- * - Checked against worst-case composites: tintBlur, tintFlat, and tintStrong over sampled backdrop regions.
+ * JVM unit test validating WCAG contrast compliance, unified token invariants,
+ * and default background settings for Kanri's Glass Mode.
  */
 class GlassThemeContrastTest {
 
@@ -40,7 +38,6 @@ class GlassThemeContrastTest {
     }
 
     private fun contrastRatio(fg: Color, bg: Color): Double {
-        // If foreground has alpha, composite it over the surface first
         val effectiveFg = if (fg.alpha < 1f) composite(fg, bg) else fg
         val lum1 = relativeLuminance(effectiveFg)
         val lum2 = relativeLuminance(bg)
@@ -53,10 +50,8 @@ class GlassThemeContrastTest {
     fun testGlassContrastCompliance() {
         val tokens = GlassTokens
 
-        // Sample backdrop gradient stops and blob composite regions
         val backdropSamples = mutableListOf<Color>()
         backdropSamples.addAll(tokens.backdropGradient)
-        // Add blob samples over backdrop stops
         for (blob in tokens.blobs) {
             for (bgStop in tokens.backdropGradient) {
                 backdropSamples.add(composite(blob.color, bgStop))
@@ -89,7 +84,6 @@ class GlassThemeContrastTest {
                     )
                 }
 
-                // Verify textPrimary achieves >= 7:1 for prominent stat numbers
                 val primaryRatio = contrastRatio(tokens.textPrimary, effectiveSurface)
                 assertTrue(
                     "Glass mode: textPrimary on $tintName should achieve >= 7:1. Ratio was: ${String.format("%.2f", primaryRatio)}:1",
@@ -97,5 +91,28 @@ class GlassThemeContrastTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun testCustomGlassTokensInvariantsAcrossTintRange() {
+        val lightnessSamples = listOf(-1.0f, -0.5f, 0.0f, 0.5f, 1.0f)
+        for (lightness in lightnessSamples) {
+            val tokens = createCustomGlassTokens(
+                GlassPresets.DEFAULT.copy(tintLightness = lightness)
+            )
+            assertTrue("fallbackSurface alpha too low for lightness=$lightness", tokens.fallbackSurface.alpha >= 0.70f)
+            assertTrue("cardSurface alpha too low for lightness=$lightness", tokens.cardSurface.alpha >= 0.10f)
+            assertTrue("strongSurface alpha too low for lightness=$lightness", tokens.strongSurface.alpha >= 0.35f)
+            assertTrue("dockTopSurface alpha too low for lightness=$lightness", tokens.dockTopSurface.alpha >= 0.20f)
+            assertTrue("dockBottomSurface alpha too low for lightness=$lightness", tokens.dockBottomSurface.alpha >= 0.20f)
+        }
+    }
+
+    @Test
+    fun testDefaultLiveBackgroundIsPixelKitchen() {
+        assertEquals(GlassBackgroundType.PIXEL_KITCHEN, ThemePreferences.DEFAULT_GLASS_BACKGROUND)
+        assertEquals(GlassBackgroundType.PIXEL_KITCHEN, GlassBackgroundType.fromId(null))
+        assertEquals(GlassBackgroundType.PIXEL_KITCHEN, GlassBackgroundType.fromId("unknown_id"))
+        assertEquals(GlassBackgroundType.PIXEL_KITCHEN, GlassBackgroundType.entries.first())
     }
 }

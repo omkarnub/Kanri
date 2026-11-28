@@ -4,14 +4,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
-import android.view.animation.PathInterpolator
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -26,13 +23,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import com.omkarnub.kanri.data.security.SecurityManager
+import com.omkarnub.kanri.ui.common.KanriBackdropHost
 import com.omkarnub.kanri.ui.navigation.MainNavigationScreen
 import com.omkarnub.kanri.ui.onboarding.OnboardingPreferences
 import com.omkarnub.kanri.ui.onboarding.OnboardingScreen
 import com.omkarnub.kanri.ui.security.LockScreen
 import com.omkarnub.kanri.ui.splash.KanriSplashScreen
 import com.omkarnub.kanri.ui.theme.AppIconManager
-import com.omkarnub.kanri.ui.theme.AppIconStyle
 import com.omkarnub.kanri.ui.theme.KanriTheme
 import com.omkarnub.kanri.ui.theme.ThemeMode
 import com.omkarnub.kanri.ui.theme.ThemePreferences
@@ -40,7 +37,13 @@ import com.omkarnub.kanri.ui.theme.ThemePreferences
 open class MainActivity : FragmentActivity() {
 
     companion object {
-        val isUserInteracting = mutableStateOf(false)
+        /**
+         * Volatile boolean (NOT Compose State) so touch/fling gestures NEVER trigger
+         * Compose recompositions or WebView AndroidView.update calls mid-scroll.
+         */
+        @Volatile
+        var isUserInteracting: Boolean = false
+            private set
     }
 
     private var resetInteractionRunnable: Runnable? = null
@@ -51,15 +54,15 @@ open class MainActivity : FragmentActivity() {
             MotionEvent.ACTION_DOWN,
             MotionEvent.ACTION_MOVE -> {
                 resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
-                if (!isUserInteracting.value) {
-                    isUserInteracting.value = true
+                if (!isUserInteracting) {
+                    isUserInteracting = true
                 }
             }
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> {
                 resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
                 val runnable = Runnable {
-                    isUserInteracting.value = false
+                    isUserInteracting = false
                 }
                 resetInteractionRunnable = runnable
                 interactionHandler.postDelayed(runnable, 850L)
@@ -77,7 +80,6 @@ open class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
-        // Seamlessly transfer immediately to our animated Compose logo reveal splash screen
         splashScreen.setKeepOnScreenCondition { false }
         splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
             splashScreenViewProvider.remove()
@@ -108,7 +110,7 @@ open class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Request highest supported display refresh rate (e.g. 90Hz/120Hz on devices like Infinix Note 30)
+        // Request highest supported display refresh rate (e.g. 90Hz/120Hz)
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                 val maxMode = display?.supportedModes?.maxByOrNull { it.refreshRate }
@@ -189,26 +191,24 @@ open class MainActivity : FragmentActivity() {
                         var isTestingLock by remember { mutableStateOf(false) }
                         val isLocked by SecurityManager.isAppLocked.collectAsState()
 
-                        when {
-                            !hasCompletedOnboarding -> {
-                                OnboardingScreen(
-                                    onComplete = {
-                                        onboardingPrefs.hasCompletedOnboarding = true
-                                    }
-                                )
-                            }
-                            isLocked || isTestingLock -> {
-                                com.omkarnub.kanri.ui.common.KanriBackdropHost {
+                        if (!hasCompletedOnboarding) {
+                            OnboardingScreen(
+                                onComplete = {
+                                    onboardingPrefs.hasCompletedOnboarding = true
+                                }
+                            )
+                        } else {
+                            // Single hoisted KanriBackdropHost shared across LockScreen and MainNavigationScreen
+                            // so locking/unlocking NEVER destroys and cold-boots the live backdrop.
+                            KanriBackdropHost {
+                                if (isLocked || isTestingLock) {
                                     LockScreen(
                                         onUnlocked = {
                                             SecurityManager.unlock()
                                             isTestingLock = false
                                         }
                                     )
-                                }
-                            }
-                            else -> {
-                                com.omkarnub.kanri.ui.common.KanriBackdropHost {
+                                } else {
                                     MainNavigationScreen(
                                         onReplayOnboarding = {
                                             onboardingPrefs.hasCompletedOnboarding = false
@@ -254,9 +254,16 @@ open class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
+        isUserInteracting = false
         SecurityManager.onAppBackgrounded()
         val themePrefs = ThemePreferences.getInstance(applicationContext)
         AppIconManager.syncLauncherComponents(applicationContext, themePrefs.appIconStyle, themePrefs.themeMode)
+    }
+
+    override fun onDestroy() {
+        resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
+        super.onDestroy()
     }
 }
 

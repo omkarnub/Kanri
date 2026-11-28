@@ -67,6 +67,8 @@ class ThemePreferences(context: Context) {
         private const val KEY_GLASS_EXPENSE_TINT_OPACITY = "key_glass_expense_tint_opacity"
         private const val KEY_GLASS_INCOME_TINT_OPACITY = "key_glass_income_tint_opacity"
 
+        val DEFAULT_GLASS_BACKGROUND = com.omkarnub.kanri.ui.common.GlassBackgroundType.PIXEL_KITCHEN
+
         @Volatile
         private var INSTANCE: ThemePreferences? = null
 
@@ -95,23 +97,23 @@ class ThemePreferences(context: Context) {
     }
 
     private fun loadThemeMode(): ThemeMode {
-        val savedName = prefs.getString(KEY_THEME_MODE, ThemeMode.GLASS.name) ?: ThemeMode.GLASS.name
+        val savedName = prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.name) ?: ThemeMode.DARK.name
         return when (savedName) {
             "GLASS_DARK", "GLASS_LIGHT", "GLASS" -> ThemeMode.GLASS
             else -> try {
                 ThemeMode.valueOf(savedName)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 ThemeMode.GLASS
             }
         }
     }
 
     private fun loadGlassBackground(): com.omkarnub.kanri.ui.common.GlassBackgroundType {
-        val savedName = prefs.getString(KEY_GLASS_BACKGROUND, com.omkarnub.kanri.ui.common.GlassBackgroundType.SUMI_E_MIST.name)
+        val savedName = prefs.getString(KEY_GLASS_BACKGROUND, DEFAULT_GLASS_BACKGROUND.name)
         return try {
-            com.omkarnub.kanri.ui.common.GlassBackgroundType.valueOf(savedName ?: com.omkarnub.kanri.ui.common.GlassBackgroundType.SUMI_E_MIST.name)
-        } catch (e: Exception) {
-            com.omkarnub.kanri.ui.common.GlassBackgroundType.SUMI_E_MIST
+            com.omkarnub.kanri.ui.common.GlassBackgroundType.valueOf(savedName ?: DEFAULT_GLASS_BACKGROUND.name)
+        } catch (_: Exception) {
+            DEFAULT_GLASS_BACKGROUND
         }
     }
 
@@ -120,7 +122,7 @@ class ThemePreferences(context: Context) {
         if (saved != null) {
             try {
                 return AppIconStyle.valueOf(saved)
-            } catch (e: Exception) {}
+            } catch (_: Exception) {}
         }
         return AppIconManager.getCurrentIconStyle(appContext)
     }
@@ -207,9 +209,9 @@ class ThemePreferences(context: Context) {
     }
 
     fun reset() {
-        themeMode = ThemeMode.GLASS
+        themeMode = ThemeMode.DARK
         appIconStyle = AppIconStyle.DARK
-        glassBackground = com.omkarnub.kanri.ui.common.GlassBackgroundType.SUMI_E_MIST
+        glassBackground = DEFAULT_GLASS_BACKGROUND
         isDynamicColor = false
         isReduceTransparency = false
         isBackgroundAnimationEnabled = true

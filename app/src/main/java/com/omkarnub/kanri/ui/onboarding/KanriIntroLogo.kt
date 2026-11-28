@@ -6,31 +6,21 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.PathParser
-import com.omkarnub.kanri.ui.theme.GoogleSansFlex
-import com.omkarnub.kanri.ui.theme.Panchang
 import kotlin.math.pow
 
 // ChapterPlayer exact math helpers (Louis Studios)
@@ -66,28 +56,13 @@ private val SLICE_BOUNDS_X = floatArrayOf(
     369.0f, 392.0f   // Letter I
 )
 
-// Official Kanri SVG Monogram Emblem Path (kanriicon.svg)
-private const val MARK_PATH_DATA = "M914,407L1134,407L1134,933L1024,823L914,933Z M914,1641L914,1115L1024,1225L1134,1115L1134,1641Z M197,617L499,617L894,1024L499,1431L197,1431L592,1024Z M1851,617L1549,617L1154,1024L1549,1431L1851,1431L1456,1024Z"
-
-private const val MARK_MIN_X = 197f
-private const val MARK_MAX_X = 1851f
-private const val MARK_WIDTH = 1654f // 1851 - 197
-private const val MARK_MIN_Y = 407f
-private const val MARK_MAX_Y = 1641f
-private const val MARK_HEIGHT = 1234f // 1641 - 407
-private const val MARK_CENTER_X = 1024f
-private const val MARK_CENTER_Y = 1024f
-
 /**
- * 100% Exact Translation of Louis Studios ChapterPlayer Scene 0 Intro Animation.
+ * Kinetic Panchang KANRI Wordmark Intro Animation.
  *
  * Sequence:
- * 1. lt = 0.0s..0.65s: Kanri emblem lands in the center at 1.55x with eExpo deceleration.
- * 2. lt = 0.85s..1.70s: Emblem settles from center to left lockup with eInOut, scaling from 1.55x down to 1.0x.
- * 3. lt = 1.30s..2.10s: Panchang KANRI letters emerge beside it (stagger = 35ms, dur = 700ms, eExpo rise & sharpen).
- * 4. lt = 2.15s..2.95s: Subtitle reveals behind mask.
- * 5. Continuous slow push-in (push = 1 + 0.03 * eInOut(seg(lt, 0, 5))) keeps the frame alive.
- * 6. On Exit: dy = -eInOut(out) * 14px, alpha = 1 - eInOut(out) (duration 320ms).
+ * 1. lt = 0.0s..0.95s: Panchang KANRI letters emerge smoothly (stagger = 45ms, dur = 700ms, eExpo rise & sharpen).
+ * 2. Continuous slow push-in (push = 1 + 0.03 * eInOut(seg(lt, 0, 4))) keeps the frame alive.
+ * 3. On Exit: dy = -eInOut(out) * 14px, alpha = 1 - eInOut(out) (duration 320ms).
  */
 @Composable
 fun KanriIntroLogo(
@@ -99,14 +74,6 @@ fun KanriIntroLogo(
     customInkColor: Color? = null,
     scaleFactor: Float = 1.0f
 ) {
-    val markPath = remember {
-        try {
-            PathParser.createPathFromPathData(MARK_PATH_DATA).asComposePath()
-        } catch (_: Exception) {
-            Path()
-        }
-    }
-
     val letterPaths = remember {
         listOf(PATH_K, PATH_A, PATH_N, PATH_R, PATH_I).map {
             PathParser.createPathFromPathData(it).asComposePath()
@@ -116,18 +83,18 @@ fun KanriIntroLogo(
     val ltAnim = remember { Animatable(0f) }
     val exitAnim = remember { Animatable(0f) }
 
-    // Intro playback driven by exact ChapterPlayer timeline (5.0 seconds total)
+    // Intro playback timeline (4.0 seconds total)
     LaunchedEffect(startAnimation) {
         if (startAnimation) {
             ltAnim.animateTo(
-                targetValue = 5.0f,
-                animationSpec = tween(durationMillis = 5000, easing = LinearEasing)
+                targetValue = 4.0f,
+                animationSpec = tween(durationMillis = 4000, easing = LinearEasing)
             )
         }
     }
 
     LaunchedEffect(ltAnim.value) {
-        if (ltAnim.value >= 2.05f) {
+        if (ltAnim.value >= 0.95f) {
             onIntroReadyForButton()
         }
     }
@@ -144,9 +111,8 @@ fun KanriIntroLogo(
     val exitP = exitAnim.value
 
     val inkColor = customInkColor ?: if (isLight) Color(0xFF000000) else Color(0xFFFDFAEE)
-    val cinnabar = Color(0xFFC43B38) // Cinnabar Red from living scroll aesthetics
 
-    // Exit transforms (ChapterPlayer formula: alpha = 1 - eInOut(out), dy = -eInOut(out) * 14)
+    // Exit transforms (alpha = 1 - eInOut(out), dy = -eInOut(out) * 14)
     val out = seg(exitP, 0f, 1f)
     val exitAlpha = 1f - eInOut(out)
     val exitDyPx = -eInOut(out) * 14f
@@ -155,7 +121,7 @@ fun KanriIntroLogo(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Combined Emblem Mark + Panchang KANRI Wordmark Canvas
+        // Centered Panchang KANRI Wordmark Canvas
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -171,56 +137,20 @@ fun KanriIntroLogo(
 
                 val canvasW = size.width
                 val canvasH = size.height
-                val cy = canvasH * 0.47f
+                val cy = canvasH * 0.5f
 
-                // ChapterPlayer slow living push-in
-                val push = 1f + 0.03f * eInOut(seg(lt, 0f, 5f))
+                // Slow living push-in
+                val push = 1f + 0.03f * eInOut(seg(lt, 0f, 4f))
 
-                // Lockup dimensions: Emblem + Panchang Wordmark
-                val desiredMarkH = 44.dp.toPx() * scaleFactor
-                val desiredMarkW = (MARK_WIDTH / MARK_HEIGHT) * desiredMarkH // ~59dp
-
-                val desiredWordH = 28.dp.toPx() * scaleFactor
-                val desiredWordW = (SVG_TOTAL_WIDTH / SVG_TOTAL_HEIGHT) * desiredWordH // ~189dp
-                val gap = 16.dp.toPx() * scaleFactor
-                val totalLockupW = desiredMarkW + gap + desiredWordW
-
-                // ChapterPlayer Mark Landing & Settle (lt: 0.0s to 1.70s)
-                val mp = eExpo(seg(lt, 0f, 0.60f))
-                val settle = eInOut(seg(lt, 0.85f, 1.70f))
-                val sc = (0.9f + 0.1f * mp) * (1.55f - 0.55f * settle) * push
-                val mx = canvasW / 2f + (-totalLockupW / 2f + desiredMarkW / 2f) * settle
-                val markAlpha = clamp01(mp * 1.6f) * exitAlpha
-
-                // 1. Draw Emblem Mark
-                if (markAlpha > 0.01f) {
-                    val markUnitScale = desiredMarkH / MARK_HEIGHT
-                    scale(
-                        scale = sc,
-                        pivot = Offset(mx, (cy - 6f) + exitDyPx * density)
-                    ) {
-                        translate(
-                            left = mx - (MARK_CENTER_X * markUnitScale),
-                            top = (cy - 6f) + exitDyPx * density - (MARK_CENTER_Y * markUnitScale)
-                        ) {
-                            scale(scale = markUnitScale, pivot = Offset.Zero) {
-                                drawPath(
-                                    path = markPath,
-                                    color = inkColor.copy(alpha = markAlpha)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 2. Kinetic Characters ("KANRI") beside settling emblem
-                val wordStartX = canvasW / 2f - totalLockupW / 2f + desiredMarkW + gap
+                // Centered wordmark dimensions
+                val desiredWordH = 34.dp.toPx() * scaleFactor
+                val desiredWordW = (SVG_TOTAL_WIDTH / SVG_TOTAL_HEIGHT) * desiredWordH
+                val wordStartX = (canvasW - desiredWordW) / 2f
                 val wordScaleX = desiredWordW / SVG_TOTAL_WIDTH
                 val wordScaleY = desiredWordH / SVG_TOTAL_HEIGHT
-                val letterTime = lt - 1.30f
 
                 letterPaths.forEachIndexed { i, path ->
-                    val p = seg(letterTime, i * 0.035f, i * 0.035f + 0.70f)
+                    val p = seg(lt, i * 0.045f, i * 0.045f + 0.70f)
                     if (p > 0f) {
                         val e = eExpo(p)
                         val lAlpha = clamp01(p * 1.8f) * exitAlpha
@@ -242,7 +172,7 @@ fun KanriIntroLogo(
                         ) {
                             scale(
                                 scale = push,
-                                pivot = Offset(clipLeft, cy + dy)
+                                pivot = Offset(canvasW / 2f, cy + dy)
                             ) {
                                 translate(
                                     left = wordStartX - SVG_TOTAL_MIN_X * wordScaleX,
@@ -269,21 +199,13 @@ fun KanriIntroLogo(
 }
 
 /**
- * Crisp static Kanri emblem + Panchang wordmark lockup in pure black ink,
+ * Crisp static Panchang KANRI wordmark in pure black ink,
  * used on the final "You're all set" onboarding summary slide.
  */
 @Composable
 fun KanriLogoLockup(
     modifier: Modifier = Modifier
 ) {
-    val markPath = remember {
-        try {
-            PathParser.createPathFromPathData(MARK_PATH_DATA).asComposePath()
-        } catch (_: Exception) {
-            Path()
-        }
-    }
-
     val letterPaths = remember {
         listOf(PATH_K, PATH_A, PATH_N, PATH_R, PATH_I).map {
             PathParser.createPathFromPathData(it).asComposePath()
@@ -306,30 +228,9 @@ fun KanriLogoLockup(
             val canvasW = size.width
             val cy = size.height * 0.5f
 
-            val desiredMarkH = 40.dp.toPx()
-            val desiredMarkW = (MARK_WIDTH / MARK_HEIGHT) * desiredMarkH
-
-            val desiredWordH = 26.dp.toPx()
+            val desiredWordH = 30.dp.toPx()
             val desiredWordW = (SVG_TOTAL_WIDTH / SVG_TOTAL_HEIGHT) * desiredWordH
-            val gap = 14.dp.toPx()
-            val totalLockupW = desiredMarkW + gap + desiredWordW
-
-            val mx = canvasW / 2f - totalLockupW / 2f + desiredMarkW / 2f
-            val markUnitScale = desiredMarkH / MARK_HEIGHT
-
-            translate(
-                left = mx - (MARK_CENTER_X * markUnitScale),
-                top = cy - (MARK_CENTER_Y * markUnitScale)
-            ) {
-                scale(scale = markUnitScale, pivot = Offset.Zero) {
-                    drawPath(
-                        path = markPath,
-                        color = inkColor
-                    )
-                }
-            }
-
-            val wordStartX = canvasW / 2f - totalLockupW / 2f + desiredMarkW + gap
+            val wordStartX = (canvasW - desiredWordW) / 2f
             val wordScaleX = desiredWordW / SVG_TOTAL_WIDTH
             val wordScaleY = desiredWordH / SVG_TOTAL_HEIGHT
 

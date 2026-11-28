@@ -1,20 +1,26 @@
 package com.omkarnub.kanri.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,35 +28,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.omkarnub.kanri.data.db.LendingWithRepayments
+import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.ui.common.LocalHazeState
 import com.omkarnub.kanri.ui.home.AddTransactionDialog
 import com.omkarnub.kanri.ui.home.HomeScreen
 import com.omkarnub.kanri.ui.home.HomeViewModel
 import com.omkarnub.kanri.ui.home.SetBudgetDialog
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import com.omkarnub.kanri.ui.home.TransactionDetailScreen
-import com.omkarnub.kanri.ui.lending.AddLendingDialog
 import com.omkarnub.kanri.ui.lending.LendingHubViewModel
 import com.omkarnub.kanri.ui.lending.LendingScreen
 import com.omkarnub.kanri.ui.lending.LendingViewModel
-import com.omkarnub.kanri.ui.lending.SplitExpenseSheet
-import com.omkarnub.kanri.data.db.LendingWithRepayments
-import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.ui.month.MonthViewScreen
 import com.omkarnub.kanri.ui.profile.ProfileScreen
 import com.omkarnub.kanri.ui.savings.GoalsScreen
 import com.omkarnub.kanri.ui.search.SearchScreen
 import com.omkarnub.kanri.ui.settings.SettingsScreen
 import com.omkarnub.kanri.ui.theme.KanriMotion
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 enum class KanriTab(
     val title: String
@@ -68,11 +64,12 @@ private sealed interface MainNavDestination {
     data object Settings : MainNavDestination
     data class TransactionDetail(val txId: Long) : MainNavDestination
 
-    val depth: Int get() = when (this) {
-        Tabs -> 0
-        History, Profile -> 1
-        Settings, is TransactionDetail -> 2
-    }
+    val depth: Int
+        get() = when (this) {
+            Tabs -> 0
+            History, Profile -> 1
+            Settings, is TransactionDetail -> 2
+        }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,7 +87,7 @@ fun MainNavigationScreen(
     var isInsightsSubScreenOpen by remember { mutableStateOf(false) }
 
     // Double-tap & state-race debounce guard
-    var lastNavTime by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var lastNavTime by remember { mutableLongStateOf(0L) }
     fun canNavigate(): Boolean {
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastNavTime < 320L) return false
@@ -102,7 +99,6 @@ fun MainNavigationScreen(
     val lendingViewModel: LendingViewModel = viewModel()
     val lendingHubViewModel: LendingHubViewModel = viewModel()
     val homeState by homeViewModel.uiState.collectAsState()
-    val lendingState by lendingViewModel.uiState.collectAsState()
     val lendingHubState by lendingHubViewModel.uiState.collectAsState()
 
     var showAddExpenseIncomeSheet by remember { mutableStateOf(false) }
@@ -111,7 +107,7 @@ fun MainNavigationScreen(
 
     var showAddLendingDialog by remember { mutableStateOf(false) }
     var addLendingInitialType by remember { mutableStateOf("LENT") }
-    var addLendingInitialAmount by remember { androidx.compose.runtime.mutableDoubleStateOf(0.0) }
+    var addLendingInitialAmount by remember { mutableDoubleStateOf(0.0) }
     var addLendingInitialPerson by remember { mutableStateOf("") }
     var addLendingInitialNotes by remember { mutableStateOf<String?>("") }
     var editingLendingEntry by remember { mutableStateOf<LendingWithRepayments?>(null) }
@@ -124,7 +120,6 @@ fun MainNavigationScreen(
     val isAnyEntryModalOpen = showAddTransactionDialog || showAddLendingDialog || showSplitSheet || bridgeTransaction != null
     var openWalletSheetFromWidget by remember { mutableStateOf(false) }
     var showSetBudgetDialog by remember { mutableStateOf(false) }
-    val splitSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val updateManager = remember { com.omkarnub.kanri.data.update.AppUpdateManager.getInstance(context) }
@@ -251,12 +246,12 @@ fun MainNavigationScreen(
         showHistoryScreen = false
     }
 
-    val parentHazeState = LocalHazeState.current
-    val localHazeState = remember { dev.chrisbanes.haze.HazeState() }
-    val effectiveHazeState = parentHazeState ?: localHazeState
+    // Scoped HazeState strictly for blurring scrolling tab content behind KanriFloatingDock
+    // and AddExpenseIncomePopup. In-content cards use LocalBlurredBackdrop (0 blur passes on scroll),
+    // and separate-window dialogs use native SurfaceFlinger window blur (LocalHazeState = null).
+    val dockHazeState = remember { HazeState() }
 
-    CompositionLocalProvider(LocalHazeState provides effectiveHazeState) {
-        // Apple HIG horizontal push & pop transitions between Main App Tabs, History, Profile, Settings, and TransactionDetail
+    CompositionLocalProvider(LocalHazeState provides null) {
         AnimatedContent(
             targetState = currentDestination,
             transitionSpec = {
@@ -273,11 +268,8 @@ fun MainNavigationScreen(
         ) { destination ->
             when (destination) {
                 MainNavDestination.Tabs -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        // Screen Content (scrolls underneath the translucent frosted glass dock)
-                        // Directional tab slide transition with fluid momentum
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Scrolling tab content marked as hazeSource strictly for the floating dock & '+' popup
                         AnimatedContent(
                             targetState = selectedTab,
                             transitionSpec = {
@@ -285,7 +277,9 @@ fun MainNavigationScreen(
                                 KanriMotion.tabTransition(isForward)
                             },
                             label = "tabTransition",
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(state = dockHazeState)
                         ) { targetTab ->
                             when (targetTab) {
                                 KanriTab.HOME -> HomeScreen(
@@ -328,7 +322,7 @@ fun MainNavigationScreen(
                             }
                         }
 
-                        // Floating Frosted Glass Menu Popup for '+' button
+                        // Floating Frosted Glass Menu Popup for '+' button (blurs live tab content)
                         AddExpenseIncomePopup(
                             isOpen = showAddExpenseIncomeSheet,
                             onDismiss = { showAddExpenseIncomeSheet = false },
@@ -340,11 +334,11 @@ fun MainNavigationScreen(
                                 addTransactionInitialType = "CREDIT"
                                 showAddTransactionDialog = true
                             },
-                            hazeState = effectiveHazeState
+                            hazeState = dockHazeState
                         )
 
-                        // Floating Translucent Glass Dock Overlay (slides down when detail sub-screen or entry modal is active)
-                        androidx.compose.animation.AnimatedVisibility(
+                        // Floating Translucent Glass Dock Overlay (blurs live scrolling tab content)
+                        AnimatedVisibility(
                             visible = !isInsightsSubScreenOpen && !isAnyEntryModalOpen,
                             enter = slideInVertically(
                                 initialOffsetY = { it },
@@ -361,7 +355,7 @@ fun MainNavigationScreen(
                                 onTabSelected = { selectedTab = it },
                                 onAddClick = { showAddExpenseIncomeSheet = !showAddExpenseIncomeSheet },
                                 isAddMenuOpen = showAddExpenseIncomeSheet,
-                                hazeState = effectiveHazeState
+                                hazeState = dockHazeState
                             )
                         }
                     }
@@ -403,7 +397,7 @@ fun MainNavigationScreen(
             }
         }
 
-        // Add Transaction Dialog (Expense or Income)
+        // Separate-window dialogs use native SurfaceFlinger window blur (no cross-window Haze)
         if (showAddTransactionDialog) {
             AddTransactionDialog(
                 initialType = addTransactionInitialType,
@@ -421,11 +415,10 @@ fun MainNavigationScreen(
                     editingLendingEntry = null
                     showAddLendingDialog = true
                 },
-                hazeState = effectiveHazeState
+                hazeState = null
             )
         }
 
-        // Add Lending Dialog
         if (showAddLendingDialog) {
             val recentPeople = remember(lendingHubState.allPeopleSummaries) {
                 lendingHubState.allPeopleSummaries.map { it.displayName }
@@ -465,11 +458,10 @@ fun MainNavigationScreen(
                 existingEntry = editingLendingEntry,
                 recentPeople = recentPeople,
                 allPeople = lendingHubState.allPeopleSummaries,
-                hazeState = effectiveHazeState
+                hazeState = null
             )
         }
 
-        // Split Bill Entry Dialog (Unified Pop-up Workflow)
         if (showSplitSheet) {
             val existingPeople = remember(lendingHubState.allPeopleSummaries) {
                 lendingHubState.allPeopleSummaries.map { it.displayName }.distinct().filter { it.isNotBlank() }
@@ -489,11 +481,10 @@ fun MainNavigationScreen(
                 existingPeople = existingPeople,
                 initialAmount = splitInitialAmount,
                 initialDescription = splitInitialDescription,
-                hazeState = effectiveHazeState
+                hazeState = null
             )
         }
 
-        // Lending Transaction Bridge Dialog
         bridgeTransaction?.let { target ->
             com.omkarnub.kanri.ui.lending.LendingTransactionBridgeDialog(
                 targetTransaction = target,
@@ -501,7 +492,6 @@ fun MainNavigationScreen(
             )
         }
 
-        // Set Budget Dialog
         if (showSetBudgetDialog) {
             SetBudgetDialog(
                 currentBudget = homeState.monthlyBudget,
@@ -514,7 +504,6 @@ fun MainNavigationScreen(
             )
         }
 
-        // App Update Popup Dialog
         if (activeUpdateDialogInfo != null) {
             com.omkarnub.kanri.ui.update.AppUpdateDialog(
                 updateInfo = activeUpdateDialogInfo!!,
@@ -523,4 +512,3 @@ fun MainNavigationScreen(
         }
     }
 }
-

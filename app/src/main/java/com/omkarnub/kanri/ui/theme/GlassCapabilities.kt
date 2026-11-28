@@ -4,25 +4,37 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+
+@Immutable
+data class GlassCapabilityState(
+    val isBlurSupported: Boolean = true,
+    val isMotionAllowed: Boolean = true,
+    val isCrossWindowBlurSupported: Boolean = false
+)
+
+/**
+ * Hoisted once at KanriTheme root so individual glass cards never allocate
+ * ThemePreferences or Flow.collectAsState() instances.
+ */
+val LocalGlassCapabilities = compositionLocalOf { GlassCapabilityState() }
 
 object GlassCapabilities {
 
     /**
-     * Verifies if real-time GPU backdrop blur is supported and performant on this device:
-     * 1. Android 12+ (API level >= 31)
-     * 2. Device is not low RAM (ActivityManager.isLowRamDevice)
-     * 3. Battery saver is not active
-     * 4. User has not enabled "Reduce transparency"
+     * Verifies if backdrop blur is supported and performant on this device:
+     * 1. Device is not low RAM (ActivityManager.isLowRamDevice)
+     * 2. Battery saver is not active
+     * 3. User has not enabled "Reduce transparency"
+     *
+     * Note: Our pre-blurred backdrop engine supports both API 31+ GPU BlurEffect
+     * and API 26–30 downscaled software box blur, so we only disable blur for
+     * low-RAM, battery saver, or Reduce Transparency.
      */
     fun isBlurSupported(context: Context, isReduceTransparency: Boolean = false): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return false
-        }
         if (isReduceTransparency) {
             return false
         }
@@ -41,6 +53,21 @@ object GlassCapabilities {
         return true
     }
 
+    /**
+     * Checks whether the OS & OEM compositor currently allows cross-window
+     * SurfaceFlinger blur (FLAG_BLUR_BEHIND) for Dialogs and BottomSheets.
+     */
+    fun isCrossWindowBlurSupported(context: Context, isReduceTransparency: Boolean = false): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        if (!isBlurSupported(context, isReduceTransparency)) return false
+        return try {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            wm?.isCrossWindowBlurEnabled == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun isMotionAllowed(context: Context, isReduceTransparency: Boolean = false): Boolean {
         if (!isBlurSupported(context, isReduceTransparency)) return false
         return try {
@@ -55,23 +82,20 @@ object GlassCapabilities {
         }
     }
 
-    @Composable
-    fun isBlurEnabled(): Boolean {
-        val context = LocalContext.current
-        val themePrefs = remember { ThemePreferences.getInstance(context) }
-        val reduceTransparency by themePrefs.reduceTransparencyFlow.collectAsState()
-        return remember(context, reduceTransparency) {
-            isBlurSupported(context, reduceTransparency)
-        }
+    fun resolve(context: Context, isReduceTransparency: Boolean): GlassCapabilityState {
+        return GlassCapabilityState(
+            isBlurSupported = isBlurSupported(context, isReduceTransparency),
+            isMotionAllowed = isMotionAllowed(context, isReduceTransparency),
+            isCrossWindowBlurSupported = isCrossWindowBlurSupported(context, isReduceTransparency)
+        )
     }
 
     @Composable
-    fun isMotionEnabled(): Boolean {
-        val context = LocalContext.current
-        val themePrefs = remember { ThemePreferences.getInstance(context) }
-        val reduceTransparency by themePrefs.reduceTransparencyFlow.collectAsState()
-        return remember(context, reduceTransparency) {
-            isMotionAllowed(context, reduceTransparency)
-        }
-    }
+    fun isBlurEnabled(): Boolean = LocalGlassCapabilities.current.isBlurSupported
+
+    @Composable
+    fun isMotionEnabled(): Boolean = LocalGlassCapabilities.current.isMotionAllowed
+
+    @Composable
+    fun isCrossWindowBlurEnabled(): Boolean = LocalGlassCapabilities.current.isCrossWindowBlurSupported
 }

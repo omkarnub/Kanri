@@ -5,6 +5,21 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.20.0] - 2026-11-28
+
+### Changed
+- **Wordmark-Only Brand Identity (`KanriSplashScreen.kt`, `KanriIntroLogo.kt`, `panchang_dark.xml`, `panchang_light.xml`, `ic_launcher_monochrome.xml`, `ic_notification.xml`)**:
+  - Removed the geometric emblem across adaptive launcher icons, notification small icons, PDF statement headers, the launch splash screen, and onboarding slides, restoring the clean centered Panchang **KANRI** wordmark.
+  - Restored the staggered **KANRI** letter slide-in and horizontal rule sweep reveal in `KanriSplashScreen.kt`.
+- **Single-Pass Glass Backdrop & Appearance Polish (`KanriBackdropHost.kt`, `KanriGlass.kt`, `GlassBackgroundView.kt`, `GlassCapabilities.kt`, `KanriGlassTokens.kt`, `ThemePreferences.kt`, `SettingsScreen.kt`, `ThemeSettingsScreen.kt`, `GlassCustomizerScreen.kt`, `KanriFloatingDock.kt`)**:
+  - Added `BlurredBackdropHolder` ("Blur Once, Sample Everywhere") in `KanriBackdropHost.kt` and hoisted `LocalGlassCapabilities` in `GlassCapabilities.kt` for smooth 120 FPS glass sampling without per-card blur passes.
+  - Updated default theme mode to `ThemeMode.DARK`, default Glass shader to `GlassBackgroundType.PIXEL_KITCHEN`, and default profile avatar variant to letter initials (`UserProfilePreferences.AVATAR_VARIANT_INITIALS`).
+  - Added spring push/pop `AnimatedContent` sub-screen transitions in `SettingsScreen.kt`, refined `ThemeSettingsScreen.kt` (`APPEARANCE`), and added throttled draft state in `GlassCustomizerScreen.kt`.
+- Bumped version to `1.20.0` (Build 78).
+
+### Fixed
+- Resolved Kotlin `ContentDrawScope.drawContent()` receiver shadowing inside `clipPath` in `KanriGlass.kt` and added missing `MaterialTheme` import in `KokonutAvatarPicker.kt`.
+
 ## [1.19.10] - 2026-11-21
 
 ### Added

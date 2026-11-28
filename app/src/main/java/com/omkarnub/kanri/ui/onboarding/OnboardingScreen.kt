@@ -152,8 +152,8 @@ private class KanriOnboardingBridge(
  * Sequence:
  * 1. Screen fade-in revealing Shan Shui living scroll paper canvas.
  * 2. Background paints Scene 0 ink washes (3800ms) with foreground UI hidden.
- * 3. On paint complete (via bridge callback or safety timeout), 100% ChapterPlayer
- *    intro animation runs (emblem landing, kinetic KANRI letters, subtitle).
+ * 3. On paint complete (via bridge callback or safety timeout), kinetic Panchang KANRI
+ *    wordmark intro animation runs.
  * 4. At lt >= 2.95s, "Get Started" button fades in.
  * 5. On click, logo and button smoothly fade out first (320ms exit).
  * 6. Background scroll glides to Scene 2.
@@ -552,7 +552,7 @@ fun OnboardingScreen(
                         onGetStarted = {
                             haptics.click()
                             coroutineScope.launch {
-                                // 1. First fade out logo, emblem and button cleanly
+                                // 1. First fade out wordmark logo and button cleanly
                                 isHeroExiting = true
                                 delay(260L)
 

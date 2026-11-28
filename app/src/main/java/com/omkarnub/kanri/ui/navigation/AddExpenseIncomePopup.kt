@@ -1,10 +1,8 @@
 package com.omkarnub.kanri.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,14 +10,13 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.draw.scale
-import com.omkarnub.kanri.util.rememberKanriHaptics
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,54 +32,40 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.luminance
-import com.omkarnub.kanri.ui.theme.lerpColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.omkarnub.kanri.ui.common.rememberKanriGlassTheme
 import com.omkarnub.kanri.ui.common.GlassLevel
 import com.omkarnub.kanri.ui.common.KanriGlassCard
+import com.omkarnub.kanri.ui.theme.KanriMotion
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.ui.theme.ThemeMode
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.BorderStroke
-
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.platform.LocalContext
 import com.omkarnub.kanri.ui.theme.ThemePreferences
-import com.omkarnub.kanri.ui.theme.KanriMotion
-
-private val ExpenseRed = Color(0xFFE54D2E)
-private val IncomeGreen = Color(0xFF30A46C)
+import com.omkarnub.kanri.util.rememberKanriHaptics
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Frosted Glass Popup Menu for the Floating '+' Button:
- * 1. Hardware-accelerated frosted glass card floating directly above the dock.
- * 2. Fluid spring scale-in and fade entrance animation.
- * 3. Two clean options: "Expense" (in crisp red) and "Income" (in sage green).
- * 4. Zero mention of "Debit" or "Credit".
- * 5. Dismissible by tapping anywhere outside or on the '+' button.
+ * - Blurs live scrolling tab content underneath via scoped [hazeState].
+ * - Spring scale-in and fade entrance with zero-layout graphicsLayer press scaling.
  */
 @Composable
 fun AddExpenseIncomePopup(
@@ -92,7 +75,7 @@ fun AddExpenseIncomePopup(
     onAddIncome: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
-    themeMode: ThemeMode? = null
+    @Suppress("UNUSED_PARAMETER") themeMode: ThemeMode? = null
 ) {
     val context = LocalContext.current
     val themePrefs = remember { ThemePreferences.getInstance(context) }
@@ -101,13 +84,8 @@ fun AddExpenseIncomePopup(
 
     val effectiveExpenseColor = tokens?.expenseColor ?: glassCustomization.expenseColor
     val effectiveIncomeColor = tokens?.incomeColor ?: glassCustomization.incomeColor
-    val expenseTintOpacity = tokens?.expenseTintOpacity ?: glassCustomization.expenseTintOpacity
-    val incomeTintOpacity = tokens?.incomeTintOpacity ?: glassCustomization.incomeTintOpacity
     val cornerRadius = tokens?.cornerRadius ?: glassCustomization.cornerRadiusDp.dp
     val borderWidth = tokens?.borderWidth ?: glassCustomization.borderWidthDp.dp
-    val tintLightness = glassCustomization.tintLightness
-
-    val glassTheme = rememberKanriGlassTheme(themeMode)
 
     // Full screen overlay with tap-outside dismiss
     AnimatedVisibility(
@@ -137,17 +115,17 @@ fun AddExpenseIncomePopup(
         AnimatedVisibility(
             visible = isOpen,
             enter = fadeIn(animationSpec = tween(180, easing = KanriMotion.EaseOut)) +
-                    scaleIn(
-                        initialScale = 0.90f,
-                        animationSpec = KanriMotion.SnappySpring
-                    ) +
-                    slideInVertically(
-                        initialOffsetY = { (it * 0.10f).toInt() },
-                        animationSpec = KanriMotion.SmoothSlideSpring
-                    ),
+                scaleIn(
+                    initialScale = 0.90f,
+                    animationSpec = KanriMotion.SnappySpring
+                ) +
+                slideInVertically(
+                    initialOffsetY = { (it * 0.10f).toInt() },
+                    animationSpec = KanriMotion.SmoothSlideSpring
+                ),
             exit = fadeOut(animationSpec = tween(140, easing = KanriMotion.EaseOut)) +
-                    scaleOut(targetScale = 0.94f, animationSpec = tween(140, easing = KanriMotion.EaseOut)) +
-                    slideOutVertically(targetOffsetY = { (it * 0.08f).toInt() }, animationSpec = tween(140, easing = KanriMotion.EaseOut))
+                scaleOut(targetScale = 0.94f, animationSpec = tween(140, easing = KanriMotion.EaseOut)) +
+                slideOutVertically(targetOffsetY = { (it * 0.08f).toInt() }, animationSpec = tween(140, easing = KanriMotion.EaseOut))
         ) {
             KanriGlassCard(
                 modifier = Modifier
@@ -169,9 +147,6 @@ fun AddExpenseIncomePopup(
                         subtitle = "Log spent money",
                         accentColor = effectiveExpenseColor,
                         icon = { tint -> ExpenseFlowIcon(tint = tint, size = 24.dp) },
-                        hazeState = hazeState,
-                        tintOpacity = expenseTintOpacity,
-                        tintLightness = tintLightness,
                         cornerRadius = cornerRadius,
                         borderWidth = borderWidth,
                         onClick = {
@@ -184,9 +159,6 @@ fun AddExpenseIncomePopup(
                         subtitle = "Log received money",
                         accentColor = effectiveIncomeColor,
                         icon = { tint -> IncomeFlowIcon(tint = tint, size = 24.dp) },
-                        hazeState = hazeState,
-                        tintOpacity = incomeTintOpacity,
-                        tintLightness = tintLightness,
                         cornerRadius = cornerRadius,
                         borderWidth = borderWidth,
                         onClick = {
@@ -207,11 +179,8 @@ private fun PopupOptionCard(
     accentColor: Color,
     icon: @Composable (Color) -> Unit,
     onClick: () -> Unit,
-    hazeState: HazeState? = null,
-    tintOpacity: Float = 0.16f,
-    tintLightness: Float = 0.0f,
     cornerRadius: Dp = 18.dp,
-    borderWidth: Dp = 1.2.dp
+    borderWidth: Dp = 1.0.dp
 ) {
     val haptics = rememberKanriHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -223,15 +192,13 @@ private fun PopupOptionCard(
         label = "popupOptionScale"
     )
 
-    val safeTint = tintOpacity.coerceIn(0.04f, 0.50f)
     val cardShape = RoundedCornerShape(cornerRadius.coerceIn(12.dp, 28.dp))
-
     val isDark = LocalKanriGlass.current?.isDark ?: (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
     val isAmoled = MaterialTheme.colorScheme.background == Color.Black || MaterialTheme.colorScheme.surface == Color.Black
     val cardFillColor = when {
-        !isDark -> Color.White.copy(alpha = 0.55f)
-        isAmoled -> Color(0xFF0C0C0C).copy(alpha = 0.55f)
-        else -> Color(0xFF141414).copy(alpha = 0.45f)
+        !isDark -> Color.White.copy(alpha = 0.58f)
+        isAmoled -> Color(0xFF0C0C0C).copy(alpha = 0.58f)
+        else -> Color(0xFF141416).copy(alpha = 0.46f)
     }
     val titleTextColor = if (isDark) Color(0xFFF2F2F2) else Color(0xFF12141B)
     val subtitleTextColor = if (isDark) Color(0xFFE0E0E0).copy(alpha = 0.70f) else Color(0xFF5A5C66)
@@ -239,13 +206,10 @@ private fun PopupOptionCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(scale)
-            .shadow(
-                elevation = 6.dp,
-                shape = cardShape,
-                spotColor = accentColor.copy(alpha = 0.28f),
-                ambientColor = Color.Black.copy(alpha = 0.25f)
-            )
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(cardShape)
             .background(cardFillColor)
             .background(
@@ -258,11 +222,11 @@ private fun PopupOptionCard(
             )
             .border(
                 BorderStroke(
-                    borderWidth.coerceIn(0.8.dp, 2.dp),
+                    borderWidth.coerceIn(0.8.dp, 1.4.dp),
                     Brush.linearGradient(
                         colors = listOf(
-                            accentColor.copy(alpha = if (isDark) 0.50f else 0.40f),
-                            accentColor.copy(alpha = if (isDark) 0.15f else 0.10f)
+                            accentColor.copy(alpha = if (isDark) 0.48f else 0.40f),
+                            accentColor.copy(alpha = if (isDark) 0.14f else 0.10f)
                         )
                     )
                 ),
@@ -288,11 +252,7 @@ private fun PopupOptionCard(
                     .size(46.dp)
                     .clip(CircleShape)
                     .background(accentColor.copy(alpha = if (isDark) 0.22f else 0.16f))
-                    .border(
-                        0.8.dp,
-                        accentColor.copy(alpha = 0.45f),
-                        CircleShape
-                    ),
+                    .border(0.8.dp, accentColor.copy(alpha = 0.45f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 icon(accentColor)
@@ -320,9 +280,6 @@ private fun PopupOptionCard(
     }
 }
 
-/**
- * Custom Angled Downward Financial Flow Arrow (Expense SVG).
- */
 @Composable
 fun ExpenseFlowIcon(
     tint: Color,
@@ -334,7 +291,6 @@ fun ExpenseFlowIcon(
         val w = size.toPx()
         val h = size.toPx()
 
-        // Main diagonal arrow shaft: top-left to bottom-right
         val shaftPath = Path().apply {
             moveTo(w * 0.30f, h * 0.30f)
             lineTo(w * 0.70f, h * 0.70f)
@@ -345,7 +301,6 @@ fun ExpenseFlowIcon(
             style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
         )
 
-        // Arrowhead pointing down-right
         val headPath = Path().apply {
             moveTo(w * 0.40f, h * 0.70f)
             lineTo(w * 0.70f, h * 0.70f)
@@ -359,9 +314,6 @@ fun ExpenseFlowIcon(
     }
 }
 
-/**
- * Custom Angled Upward Financial Flow Arrow (Income SVG).
- */
 @Composable
 fun IncomeFlowIcon(
     tint: Color,
@@ -373,7 +325,6 @@ fun IncomeFlowIcon(
         val w = size.toPx()
         val h = size.toPx()
 
-        // Main diagonal arrow shaft: bottom-left to top-right
         val shaftPath = Path().apply {
             moveTo(w * 0.30f, h * 0.70f)
             lineTo(w * 0.70f, h * 0.30f)
@@ -384,7 +335,6 @@ fun IncomeFlowIcon(
             style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
         )
 
-        // Arrowhead pointing up-right
         val headPath = Path().apply {
             moveTo(w * 0.40f, h * 0.30f)
             lineTo(w * 0.70f, h * 0.30f)

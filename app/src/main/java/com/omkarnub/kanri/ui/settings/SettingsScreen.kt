@@ -7,7 +7,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -128,6 +130,7 @@ import com.omkarnub.kanri.ui.theme.AppIconManager
 import com.omkarnub.kanri.ui.theme.AppIconStyle
 import com.omkarnub.kanri.ui.theme.GlassCapabilities
 import com.omkarnub.kanri.ui.theme.GoogleSansFlex
+import com.omkarnub.kanri.ui.theme.KanriMotion
 import com.omkarnub.kanri.ui.theme.KanriTheme
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.ui.theme.ThemeMode
@@ -142,6 +145,14 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private enum class SettingsSubScreen(val depth: Int) {
+    ROOT(0),
+    THEMES(1),
+    MERCHANT_RULES(1),
+    WIDGETS(1),
+    GLASS_CUSTOMIZER(2)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -273,46 +284,12 @@ fun SettingsScreen(
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Sub-Screen Overlays
-    // -------------------------------------------------------------------------
-    if (showThemeSettingsScreen) {
-        ThemeSettingsScreen(
-            onBack = { showThemeSettingsScreen = false },
-            onNavigateToGlassCustomizer = {
-                showThemeSettingsScreen = false
-                showGlassCustomizerScreen = true
-            },
-            modifier = modifier
-        )
-        return
-    }
-
-    if (showGlassCustomizerScreen) {
-        GlassCustomizerScreen(
-            onBack = {
-                showGlassCustomizerScreen = false
-                showThemeSettingsScreen = true
-            },
-            modifier = modifier
-        )
-        return
-    }
-
-    if (showMerchantRulesScreen) {
-        SmartMerchantRulesScreen(
-            onBack = { showMerchantRulesScreen = false },
-            modifier = modifier
-        )
-        return
-    }
-
-    if (showWidgetsScreen) {
-        WidgetsScreen(
-            onBack = { showWidgetsScreen = false },
-            modifier = modifier
-        )
-        return
+    val currentSubScreen = when {
+        showGlassCustomizerScreen -> SettingsSubScreen.GLASS_CUSTOMIZER
+        showThemeSettingsScreen -> SettingsSubScreen.THEMES
+        showMerchantRulesScreen -> SettingsSubScreen.MERCHANT_RULES
+        showWidgetsScreen -> SettingsSubScreen.WIDGETS
+        else -> SettingsSubScreen.ROOT
     }
 
     // -------------------------------------------------------------------------
@@ -888,29 +865,66 @@ fun SettingsScreen(
     }
 
     // -------------------------------------------------------------------------
-    // Main Settings Scaffold
+    // Main Settings & Animated Sub-Screens (Smooth Push/Pop Spring Transitions)
     // -------------------------------------------------------------------------
+    AnimatedContent(
+        targetState = currentSubScreen,
+        transitionSpec = {
+            val isPush = targetState.depth >= initialState.depth
+            if (isPush) {
+                KanriMotion.screenPushEnter() togetherWith KanriMotion.screenPushExit()
+            } else {
+                KanriMotion.screenPopEnter() togetherWith KanriMotion.screenPopExit()
+            }
+        },
+        label = "settings_subscreen_transition"
+    ) { subScreen ->
+        when (subScreen) {
+            SettingsSubScreen.THEMES -> {
+                ThemeSettingsScreen(
+                    onBack = { showThemeSettingsScreen = false },
+                    onNavigateToGlassCustomizer = {
+                        showThemeSettingsScreen = false
+                        showGlassCustomizerScreen = true
+                    },
+                    modifier = modifier
+                )
+            }
+            SettingsSubScreen.GLASS_CUSTOMIZER -> {
+                GlassCustomizerScreen(
+                    onBack = {
+                        showGlassCustomizerScreen = false
+                        showThemeSettingsScreen = true
+                    },
+                    modifier = modifier
+                )
+            }
+            SettingsSubScreen.MERCHANT_RULES -> {
+                SmartMerchantRulesScreen(
+                    onBack = { showMerchantRulesScreen = false },
+                    modifier = modifier
+                )
+            }
+            SettingsSubScreen.WIDGETS -> {
+                WidgetsScreen(
+                    onBack = { showWidgetsScreen = false },
+                    modifier = modifier
+                )
+            }
+            SettingsSubScreen.ROOT -> {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = if (tokens != null) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            text = "Settings",
-                            fontFamily = GoogleSansFlex,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Preferences & App Management",
-                            fontSize = 11.5.sp,
-                            fontFamily = GoogleSansFlex,
-                            color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = "Settings",
+                        fontFamily = GoogleSansFlex,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 20.sp,
+                        color = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -948,7 +962,7 @@ fun SettingsScreen(
                     ThemeMode.GLASS -> "Glass (${currentGlassBg.displayName})"
                 }
                 SettingsRow(
-                    title = "Themes",
+                    title = "Appearance",
                     subtitle = themeLabel,
                     icon = Icons.Default.ColorLens,
                     onClick = {
@@ -1454,6 +1468,9 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(100.dp))
+        }
+    }
+            }
         }
     }
 }

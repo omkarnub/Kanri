@@ -2,6 +2,7 @@ package com.omkarnub.kanri.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -15,6 +16,12 @@ data class GlassBlob(
     val radius: Dp
 )
 
+/**
+ * Single Source of Truth for all Glass Mode optical surfaces, tints, borders, and fallbacks.
+ *
+ * Calibrated for true translucent frosted glass (low base fill alpha + luminous white frost wash +
+ * top-edge specular sheen) so the blurred wallpaper glows clearly through every card.
+ */
 @Immutable
 data class KanriGlassTokens(
     val isDark: Boolean,
@@ -22,15 +29,15 @@ data class KanriGlassTokens(
     val backdropGradient: List<Color>,        // vertical stops, top to bottom
     val blobs: List<GlassBlob>,               // radial ambient glows
     val grainAlpha: Float,                    // 0.03 - 0.05
-    // Surfaces
+    // Core Surfaces
     val blurRadius: Dp,
     val tintBlur: Color,                      // fill over blurred backdrop
     val tintFlat: Color,                      // fill when no blur (list rows, chips, inputs)
     val tintStrong: Color,                    // dialogs, sheets, popups
-    val fallbackSurface: Color,               // no-blur fallback (API < 31, reduce transparency)
+    val fallbackSurface: Color,               // no-blur fallback (reduce transparency, OEM blur off)
     val borderStart: Color,
     val borderEnd: Color,
-    val edgeHairline: Color,                  // outer hairline separator (crucial on light glass)
+    val edgeHairline: Color,                  // outer hairline separator
     val shadow: Color,
     // Content
     val textPrimary: Color,
@@ -41,36 +48,44 @@ data class KanriGlassTokens(
     val credit: Color,
     val debit: Color,                         // semantic money colors
     val track: Color,                         // gauge / chart tracks
-    val borderWidth: Dp = 1.dp,
+    val borderWidth: Dp = 0.9.dp,
     val cornerRadius: Dp = 20.dp,
     val buttonOpacity: Float = 0.16f,
     val expenseColor: Color = Color(0xFFE54D2E),
     val incomeColor: Color = Color(0xFF30A46C),
     val expenseTintOpacity: Float = 0.18f,
     val incomeTintOpacity: Float = 0.18f,
-    val tintLightness: Float = 0.0f
+    val tintLightness: Float = 0.0f,
+    // Precomputed unified optical glass surface tokens
+    val cardSurface: Color = Color(0xFF14141A).copy(alpha = 0.12f),
+    val cardTint: Color = Color.White.copy(alpha = 0.10f),
+    val flatSurface: Color = Color.White.copy(alpha = 0.10f),
+    val strongSurface: Color = Color(0xFF14141A).copy(alpha = 0.44f),
+    val strongTint: Color = Color.White.copy(alpha = 0.12f),
+    val dockTopSurface: Color = Color(0xFF1B1B22).copy(alpha = 0.30f),
+    val dockBottomSurface: Color = Color(0xFF101016).copy(alpha = 0.40f),
+    val dockTint: Color = Color.White.copy(alpha = 0.12f),
+    val entrySheetSurface: Color = Color(0xFF14141A).copy(alpha = 0.46f),
+    val entrySheetTint: Color = Color.White.copy(alpha = 0.08f),
+    val topSheenColor: Color = Color.Transparent
 )
 
-val LocalKanriGlass = staticCompositionLocalOf<KanriGlassTokens?> { null }
+/**
+ * Dynamic CompositionLocal (NOT staticCompositionLocalOf) so live Glass Customizer
+ * slider updates recompose only readers instead of invalidating the entire app tree.
+ */
+val LocalKanriGlass = compositionLocalOf<KanriGlassTokens?> { null }
 val LocalIsDarkTheme = staticCompositionLocalOf<Boolean> { true }
 
-/**
- * Returns true if the active app theme is dark (DARK, AMOLED, or GLASS with dark background).
- * Never relies directly on system OS dark theme when user has explicitly selected a theme.
- */
 @Composable
 fun isAppInDarkTheme(): Boolean = LocalIsDarkTheme.current
 
-
-/**
- * User-configurable factors for customizing glass cards, components, and buttons.
- */
 @Immutable
 data class GlassCustomization(
     val blurRadiusDp: Float = 24f,
     val surfaceOpacity: Float = 0.08f,
-    val tintLightness: Float = 0.0f,     // -1.0f (darkest charcoal) .. +1.0f (lightest white frost)
-    val borderOpacity: Float = 0.28f,
+    val tintLightness: Float = 0.0f,     // -1.0f (smoky obsidian) .. 0.0f (clear frost) .. +1.0f (luminous icy frost)
+    val borderOpacity: Float = 0.30f,
     val borderWidthDp: Float = 1.0f,
     val cornerRadiusDp: Float = 20f,
     val buttonOpacity: Float = 0.16f,
@@ -91,7 +106,7 @@ object GlassPresets {
         blurRadiusDp = 24f,
         surfaceOpacity = 0.08f,
         tintLightness = 0.0f,
-        borderOpacity = 0.28f,
+        borderOpacity = 0.30f,
         borderWidthDp = 1.0f,
         cornerRadiusDp = 20f,
         buttonOpacity = 0.16f,
@@ -137,51 +152,101 @@ fun computeAdaptedAccentColor(baseColor: Color, tintLightness: Float): Color {
 
 fun createCustomGlassTokens(c: GlassCustomization): KanriGlassTokens {
     val lightness = c.tintLightness.coerceIn(-1.0f, 1.0f)
-    val darkBase = Color(0xFF0D0D0D)
+    val darkBase = Color(0xFF0A0A0D)
+    val neutralBase = Color(0xFF14141A)
     val whiteBase = Color(0xFFFFFFFF)
 
-    // Tint calculation:
-    // Middle (0.0f): Neutral crystal glass with no dark or light tint cast
-    // Sliding left (< 0.0f): Dark tint (smoky obsidian glass)
-    // Sliding right (> 0.0f): Light tint (luminous white frost glass)
     val tintBlur: Color
     val tintFlat: Color
     val tintStrong: Color
     val fallbackSurface: Color
 
+    val cardSurface: Color
+    val cardTint: Color
+    val flatSurface: Color
+    val strongSurface: Color
+    val strongTint: Color
+    val dockTopSurface: Color
+    val dockBottomSurface: Color
+    val dockTint: Color
+    val entrySheetSurface: Color
+    val entrySheetTint: Color
+    val topSheenColor: Color
+
     when {
         lightness < -0.04f -> {
+            // Smoked obsidian glass: visibly darkens while keeping the blurred backdrop alive underneath
             val d = (-lightness).coerceIn(0f, 1f)
-            val base = lerpColor(whiteBase, darkBase, (0.4f + d * 0.6f))
-            tintBlur = base.copy(alpha = (0.06f + d * 0.40f).coerceIn(0.04f, 0.65f))
-            tintFlat = Color.Black.copy(alpha = (0.08f + d * 0.35f).coerceIn(0.05f, 0.50f))
-            tintStrong = Color(0xFF0F0F0F).copy(alpha = (0.28f + d * 0.55f).coerceIn(0.20f, 0.90f))
-            fallbackSurface = Color(0xFF0D0D0D).copy(alpha = (0.80f + d * 0.16f).coerceIn(0.70f, 0.96f))
+            val base = lerpColor(neutralBase, Color(0xFF060608), d)
+            tintBlur = lerpColor(Color.White, darkBase, 0.4f + d * 0.6f)
+                .copy(alpha = (0.06f + d * 0.30f).coerceIn(0.04f, 0.52f))
+            tintFlat = Color.Black.copy(alpha = (0.10f + d * 0.30f).coerceIn(0.06f, 0.46f))
+            tintStrong = Color(0xFF0E0E12).copy(alpha = (0.28f + d * 0.44f).coerceIn(0.22f, 0.80f))
+            fallbackSurface = Color(0xFF0D0D10).copy(alpha = (0.80f + d * 0.14f).coerceIn(0.74f, 0.94f))
+
+            cardSurface = base.copy(alpha = (0.16f + d * 0.46f).coerceIn(0.14f, 0.64f))
+            cardTint = Color.Black.copy(alpha = (0.06f + d * 0.16f).coerceIn(0.04f, 0.24f))
+            flatSurface = Color.Black.copy(alpha = (0.16f + d * 0.26f).coerceIn(0.10f, 0.44f))
+            strongSurface = Color(0xFF0A0A0D).copy(alpha = (0.48f + d * 0.30f).coerceIn(0.42f, 0.82f))
+            strongTint = Color.Black.copy(alpha = 0.16f)
+            dockTopSurface = Color(0xFF16161C).copy(alpha = (0.32f + d * 0.34f).coerceIn(0.26f, 0.72f))
+            dockBottomSurface = Color(0xFF0B0B10).copy(alpha = (0.42f + d * 0.34f).coerceIn(0.32f, 0.78f))
+            dockTint = Color.Black.copy(alpha = (0.10f + d * 0.20f).coerceIn(0.06f, 0.34f))
+            entrySheetSurface = Color(0xFF101014).copy(alpha = (0.48f + d * 0.26f).coerceIn(0.42f, 0.78f))
+            entrySheetTint = Color.Black.copy(alpha = 0.10f)
+            topSheenColor = Color.Transparent
         }
         lightness > 0.04f -> {
+            // Luminous white frosted glass: icy Apple-style milkiness that catches background colors
             val l = lightness.coerceIn(0f, 1f)
-            tintBlur = Color.White.copy(alpha = (0.05f + l * 0.38f).coerceIn(0.04f, 0.60f))
-            tintFlat = Color.White.copy(alpha = (0.08f + l * 0.30f).coerceIn(0.06f, 0.45f))
-            tintStrong = Color.White.copy(alpha = (0.22f + l * 0.50f).coerceIn(0.18f, 0.85f))
-            fallbackSurface = Color(0xFFFAF9F5).copy(alpha = (0.80f + l * 0.16f).coerceIn(0.70f, 0.96f))
+            tintBlur = Color.White.copy(alpha = (0.08f + l * 0.30f).coerceIn(0.06f, 0.46f))
+            tintFlat = Color.White.copy(alpha = (0.10f + l * 0.24f).coerceIn(0.08f, 0.38f))
+            tintStrong = Color.White.copy(alpha = (0.20f + l * 0.36f).coerceIn(0.16f, 0.64f))
+            fallbackSurface = Color(0xFF1A1A20).copy(alpha = (0.76f + l * 0.14f).coerceIn(0.72f, 0.90f))
+
+            cardSurface = whiteBase.copy(alpha = (0.12f + l * 0.28f).coerceIn(0.10f, 0.42f))
+            cardTint = Color.White.copy(alpha = (0.06f + l * 0.14f).coerceIn(0.04f, 0.22f))
+            flatSurface = Color.White.copy(alpha = (0.12f + l * 0.20f).coerceIn(0.08f, 0.34f))
+            strongSurface = lerpColor(Color(0xFF22222A), whiteBase, l * 0.55f)
+                .copy(alpha = (0.44f + l * 0.24f).coerceIn(0.38f, 0.72f))
+            strongTint = Color.White.copy(alpha = 0.16f)
+            dockTopSurface = lerpColor(Color(0xFF24242C), whiteBase, l * 0.48f)
+                .copy(alpha = (0.30f + l * 0.26f).coerceIn(0.24f, 0.64f))
+            dockBottomSurface = lerpColor(Color(0xFF181820), whiteBase, l * 0.38f)
+                .copy(alpha = (0.36f + l * 0.24f).coerceIn(0.28f, 0.66f))
+            dockTint = Color.White.copy(alpha = (0.12f + l * 0.20f).coerceIn(0.10f, 0.36f))
+            entrySheetSurface = Color(0xFF1A1A22).copy(alpha = 0.44f)
+            entrySheetTint = Color.White.copy(alpha = 0.12f)
+            topSheenColor = Color.Transparent
         }
         else -> {
-            // Neutral / No tint: pure clear glass with no dark or light cast
+            // Neutral crystal frosted glass (default): low dark base + crisp white frost wash
+            // so blurred background colors glow vividly through every card.
             tintBlur = Color.White.copy(alpha = 0.08f)
-            tintFlat = Color.White.copy(alpha = 0.08f)
-            tintStrong = Color.White.copy(alpha = 0.16f)
-            fallbackSurface = Color(0xFF141414).copy(alpha = 0.80f)
+            tintFlat = Color.White.copy(alpha = 0.06f)
+            tintStrong = Color.White.copy(alpha = 0.14f)
+            fallbackSurface = Color(0xFF141418).copy(alpha = 0.84f)
+
+            cardSurface = neutralBase.copy(alpha = 0.12f)
+            cardTint = Color.White.copy(alpha = 0.10f)
+            flatSurface = Color.White.copy(alpha = (c.buttonOpacity * 0.72f).coerceIn(0.05f, 0.26f))
+            strongSurface = neutralBase.copy(alpha = 0.46f)
+            strongTint = Color.White.copy(alpha = 0.12f)
+            dockTopSurface = Color(0xFF1B1B22).copy(alpha = 0.30f)
+            dockBottomSurface = Color(0xFF101016).copy(alpha = 0.40f)
+            dockTint = Color.White.copy(alpha = 0.12f)
+            entrySheetSurface = neutralBase.copy(alpha = 0.46f)
+            entrySheetTint = Color.White.copy(alpha = 0.08f)
+            topSheenColor = Color.Transparent
         }
     }
 
-    // In glass mode, borders are specular white rim reflections (never dark gray or black)
-    val borderBase = Color.White
-    val borderStart = borderBase.copy(alpha = c.borderOpacity.coerceIn(0.0f, 0.85f))
-    val borderEnd = borderBase.copy(alpha = (c.borderOpacity * 0.25f).coerceIn(0.0f, 0.35f))
+    val borderStart = Color.White.copy(alpha = c.borderOpacity.coerceIn(0.0f, 0.85f))
+    val borderEnd = Color.White.copy(alpha = (c.borderOpacity * 0.22f).coerceIn(0.0f, 0.32f))
     val shadow = Color.Black.copy(alpha = 0.035f)
 
     return GlassTokens.copy(
-        blurRadius = c.blurRadiusDp.coerceIn(0f, 60f).dp,
+        blurRadius = c.blurRadiusDp.coerceIn(0f, 50f).dp,
         tintBlur = tintBlur,
         tintFlat = tintFlat,
         tintStrong = tintStrong,
@@ -189,21 +254,28 @@ fun createCustomGlassTokens(c: GlassCustomization): KanriGlassTokens {
         borderStart = borderStart,
         borderEnd = borderEnd,
         shadow = shadow,
-        borderWidth = (c.borderWidthDp * 0.8f).coerceIn(0.6f, 1.0f).dp,
+        borderWidth = (c.borderWidthDp * 0.85f).coerceIn(0.6f, 1.2f).dp,
         cornerRadius = c.cornerRadiusDp.coerceIn(8f, 40f).dp,
         buttonOpacity = c.buttonOpacity.coerceIn(0.04f, 0.50f),
         tintLightness = lightness,
         expenseColor = computeAdaptedAccentColor(Color(c.expenseColorHex), lightness),
         incomeColor = computeAdaptedAccentColor(Color(c.incomeColorHex), lightness),
         expenseTintOpacity = c.expenseTintOpacity.coerceIn(0.04f, 0.50f),
-        incomeTintOpacity = c.incomeTintOpacity.coerceIn(0.04f, 0.50f)
+        incomeTintOpacity = c.incomeTintOpacity.coerceIn(0.04f, 0.50f),
+        cardSurface = cardSurface,
+        cardTint = cardTint,
+        flatSurface = flatSurface,
+        strongSurface = strongSurface,
+        strongTint = strongTint,
+        dockTopSurface = dockTopSurface,
+        dockBottomSurface = dockBottomSurface,
+        dockTint = dockTint,
+        entrySheetSurface = entrySheetSurface,
+        entrySheetTint = entrySheetTint,
+        topSheenColor = topSheenColor
     )
 }
 
-/**
- * Curated Glass Mode Token Palette
- * Restrained, deep, luminous monochrome charcoal and frosted platinum glass.
- */
 val GlassTokens = KanriGlassTokens(
     isDark = true,
     backdropGradient = listOf(
@@ -233,9 +305,9 @@ val GlassTokens = KanriGlassTokens(
     tintBlur = Color.White.copy(alpha = 0.08f),
     tintFlat = Color.White.copy(alpha = 0.05f),
     tintStrong = Color.White.copy(alpha = 0.12f),
-    fallbackSurface = Color.White.copy(alpha = 0.08f),
-    borderStart = Color.White.copy(alpha = 0.25f),
-    borderEnd = Color.White.copy(alpha = 0.05f),
+    fallbackSurface = Color(0xFF141418).copy(alpha = 0.84f),
+    borderStart = Color.White.copy(alpha = 0.30f),
+    borderEnd = Color.White.copy(alpha = 0.07f),
     edgeHairline = Color.Transparent,
     shadow = Color.Black.copy(alpha = 0.035f),
     textPrimary = Color(0xFFF5F5F5),
@@ -246,7 +318,7 @@ val GlassTokens = KanriGlassTokens(
     credit = Color(0xFFFFFFFF),
     debit = Color(0xFFCCCCCC),
     track = Color.White.copy(alpha = 0.10f),
-    borderWidth = 0.8.dp,
+    borderWidth = 0.9.dp,
     cornerRadius = 20.dp,
     buttonOpacity = 0.16f,
     expenseColor = Color(0xFFE54D2E),
@@ -257,4 +329,3 @@ val GlassTokens = KanriGlassTokens(
 
 val GlassDarkTokens = GlassTokens
 val GlassLightTokens = GlassTokens
-

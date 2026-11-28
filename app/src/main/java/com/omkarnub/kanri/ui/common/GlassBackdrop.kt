@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
@@ -21,13 +22,15 @@ import com.omkarnub.kanri.ui.theme.ThemePreferences
 
 /**
  * Curated ambient glass backdrop.
- * Renders the chosen colorful hardware-accelerated animated shader background,
- * layered with a tone-balancing contrast scrim and micro-grain overlay for analogue film texture.
+ * Renders the chosen hardware-accelerated background (native AGSL on API 33+ or
+ * hardened WebView for illustrated scenes like Pixel Kitchen), layered with a
+ * tone-balancing contrast scrim and subtle analogue micro-grain overlay.
  */
 @Composable
 fun GlassBackdrop(
     modifier: Modifier = Modifier,
-    tokens: KanriGlassTokens? = LocalKanriGlass.current
+    tokens: KanriGlassTokens? = LocalKanriGlass.current,
+    onWebViewSnapshot: ((ImageBitmap) -> Unit)? = null
 ) {
     if (tokens == null) return
 
@@ -49,7 +52,12 @@ fun GlassBackdrop(
                     v, v, v
                 )
             }
-            val bmp = android.graphics.Bitmap.createBitmap(pixels, size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            val bmp = android.graphics.Bitmap.createBitmap(
+                pixels,
+                size,
+                size,
+                android.graphics.Bitmap.Config.ARGB_8888
+            )
             val shader = ImageShader(
                 image = bmp.asImageBitmap(),
                 tileModeX = TileMode.Repeated,
@@ -60,14 +68,14 @@ fun GlassBackdrop(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. Vibrant animated WebGL shader background (non-interactive, paused on lifecycle pause)
+        // 1. Animated native AGSL or illustrated HTML scene
         GlassShaderBackground(
             backgroundType = selectedBackground,
+            onWebViewSnapshot = onWebViewSnapshot,
             modifier = Modifier.fillMaxSize()
         )
 
-        // 2. Translucent tone-balancing scrim to maintain pristine WCAG contrast and readability
-        // Keeps dark glass deep and mysterious, and light glass crisp and luminous.
+        // 2. Tone-balancing contrast scrim to keep text crisp over bright/dark scenes
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -85,4 +93,3 @@ fun GlassBackdrop(
         }
     }
 }
-

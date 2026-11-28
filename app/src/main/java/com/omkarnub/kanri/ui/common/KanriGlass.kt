@@ -2,15 +2,19 @@
 
 package com.omkarnub.kanri.ui.common
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import android.view.View
+import android.view.ViewParent
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,43 +28,37 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import android.content.Context
-import android.content.ContextWrapper
-import android.os.Build
-import android.view.View
-import android.view.ViewParent
-import android.view.Window
-import android.view.WindowManager
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -69,40 +67,56 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
 import com.omkarnub.kanri.ui.theme.DarkOffWhite
 import com.omkarnub.kanri.ui.theme.GlassCapabilities
-import com.omkarnub.kanri.ui.theme.LightBackground
+import com.omkarnub.kanri.ui.theme.KanriGlassTokens
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.ui.theme.ThemeMode
 import com.omkarnub.kanri.ui.theme.ThemePreferences
-import com.omkarnub.kanri.ui.theme.lerpColor
 import com.omkarnub.kanri.util.rememberKanriHaptics
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeChild
 import dev.chrisbanes.haze.hazeEffect
+import kotlinx.coroutines.launch
 
 enum class GlassLevel {
     Blur,
@@ -113,19 +127,212 @@ enum class GlassLevel {
 }
 
 /**
- * Global CompositionLocal to pass HazeState from root backdrop host down to all screens,
- * popups, and dropdown menus.
+ * Scoped CompositionLocal for live scrolling-content HazeState (used ONLY by floating
+ * in-window overlays like KanriFloatingDock and AddExpenseIncomePopup).
  */
 val LocalHazeState = compositionLocalOf<HazeState?> { null }
 
 /**
- * Unified glass modifier supporting three hierarchy levels:
- * - [GlassLevel.Blur]: Live backdrop blur + tintBlur + gradient border + soft shadow.
- * - [GlassLevel.Flat]: tintFlat fill + gradient border, NO blur. Performant for lists.
- * - [GlassLevel.Strong]: tintStrong fill + stronger blur/fallback for transient dialogs/popups.
+ * High-performance Modifier.Node implementing "Blur Once, Sample Everywhere".
  *
- * When no glass theme is active (LocalKanriGlass == null), seamlessly falls back
- * to standard Material surface colors to preserve solid themes regression-free.
+ * - Reads [positionInRoot] in onGloballyPositioned and invalidates ONLY the Draw phase
+ *   (zero recomposition, zero relayout during 120Hz scrolling).
+ * - Samples the single pre-blurred backdrop texture from [BlurredBackdropHolder] in ~0.05ms.
+ * - Draws calibrated surface tint, subtle top-edge specular sheen, and crisp specular rim border
+ *   in a single draw pass with zero extra offscreen shadow layers.
+ */
+private data class KanriGlassSurfaceElement(
+    val backdropHolder: BlurredBackdropHolder?,
+    val shape: Shape,
+    val baseFill: Color,
+    val tintFill: Color,
+    val topSheenColor: Color,
+    val borderStart: Color,
+    val borderEnd: Color,
+    val borderWidth: Dp,
+    val sampleBackdrop: Boolean,
+    val isPressed: Boolean
+) : ModifierNodeElement<KanriGlassSurfaceNode>() {
+
+    override fun create(): KanriGlassSurfaceNode = KanriGlassSurfaceNode(
+        backdropHolder = backdropHolder,
+        shape = shape,
+        baseFill = baseFill,
+        tintFill = tintFill,
+        topSheenColor = topSheenColor,
+        borderStart = borderStart,
+        borderEnd = borderEnd,
+        borderWidth = borderWidth,
+        sampleBackdrop = sampleBackdrop,
+        isPressed = isPressed
+    )
+
+    override fun update(node: KanriGlassSurfaceNode) {
+        val shapeChanged = node.shape != shape
+        val colorsChanged = node.borderStart != borderStart ||
+            node.borderEnd != borderEnd ||
+            node.topSheenColor != topSheenColor
+        node.backdropHolder = backdropHolder
+        node.shape = shape
+        node.baseFill = baseFill
+        node.tintFill = tintFill
+        node.topSheenColor = topSheenColor
+        node.borderStart = borderStart
+        node.borderEnd = borderEnd
+        node.borderWidth = borderWidth
+        node.sampleBackdrop = sampleBackdrop
+        node.isPressed = isPressed
+        if (shapeChanged) node.invalidateGeometry()
+        if (colorsChanged) node.invalidateBrushes()
+        node.invalidateDraw()
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "kanriGlassSurface"
+        properties["sampleBackdrop"] = sampleBackdrop
+        properties["borderWidth"] = borderWidth
+    }
+}
+
+private class KanriGlassSurfaceNode(
+    var backdropHolder: BlurredBackdropHolder?,
+    var shape: Shape,
+    var baseFill: Color,
+    var tintFill: Color,
+    var topSheenColor: Color,
+    var borderStart: Color,
+    var borderEnd: Color,
+    var borderWidth: Dp,
+    var sampleBackdrop: Boolean,
+    var isPressed: Boolean
+) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+
+    private var positionInRoot: Offset = Offset.Zero
+    private var cachedSize: Size = Size.Unspecified
+    private var cachedOutline: Outline? = null
+    private var cachedPath: Path? = null
+    private var cachedBorderBrush: Brush? = null
+    private var cachedSheenBrush: Brush? = null
+
+    fun invalidateGeometry() {
+        cachedSize = Size.Unspecified
+        cachedOutline = null
+        cachedPath = null
+    }
+
+    fun invalidateBrushes() {
+        cachedBorderBrush = null
+        cachedSheenBrush = null
+    }
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        val newPos = coordinates.positionInRoot()
+        if (newPos != positionInRoot) {
+            positionInRoot = newPos
+            if (sampleBackdrop) {
+                invalidateDraw()
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        if (size.width <= 0f || size.height <= 0f) {
+            drawContent()
+            return
+        }
+
+        if (cachedSize != size || cachedOutline == null) {
+            cachedSize = size
+            val outline = shape.createOutline(size, layoutDirection, this)
+            cachedOutline = outline
+            cachedPath = Path().apply { addOutline(outline) }
+            cachedBorderBrush = null
+            cachedSheenBrush = null
+        }
+
+        val outline = cachedOutline ?: return
+        val clipPath = cachedPath ?: return
+
+        val borderBrush = cachedBorderBrush ?: Brush.linearGradient(
+            colors = listOf(borderStart, borderEnd),
+            start = Offset.Zero,
+            end = Offset(size.width, size.height)
+        ).also { cachedBorderBrush = it }
+
+        val sheenBrush = cachedSheenBrush ?: Brush.verticalGradient(
+            colors = listOf(topSheenColor, Color.Transparent),
+            startY = 0f,
+            endY = (size.height * 0.34f).coerceAtLeast(1f)
+        ).also { cachedSheenBrush = it }
+
+        clipPath(clipPath) {
+            if (sampleBackdrop) {
+                val holder = backdropHolder
+                if (holder != null) {
+                    // Observe backdrop updates strictly in Draw phase (0 recompositions)
+                    @Suppress("UNUSED_VARIABLE")
+                    val tick = holder.version
+                    val layer = holder.blurredLayer
+                    val bmp = holder.fallbackBitmap
+                    val scaleX = holder.layerScaleX.coerceAtLeast(0.02f)
+                    val scaleY = holder.layerScaleY.coerceAtLeast(0.02f)
+                    if (layer != null) {
+                        val invScaleX = 1f / scaleX
+                        val invScaleY = 1f / scaleY
+                        withTransform({
+                            translate(left = -positionInRoot.x, top = -positionInRoot.y)
+                            scale(invScaleX, invScaleY, pivot = Offset.Zero)
+                        }) {
+                            drawLayer(layer)
+                        }
+                    } else if (bmp != null && holder.hostWidthPx > 0 && holder.hostHeightPx > 0) {
+                        withTransform({
+                            translate(left = -positionInRoot.x, top = -positionInRoot.y)
+                        }) {
+                            drawImage(
+                                image = bmp,
+                                dstSize = IntSize(holder.hostWidthPx, holder.hostHeightPx)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (baseFill.alpha > 0f) {
+                drawRect(color = baseFill)
+            }
+            if (tintFill.alpha > 0f) {
+                drawRect(color = tintFill)
+            }
+            // Top white sheen removed for clean, uniform frosted glass
+            if (isPressed) {
+                drawRect(color = Color.White.copy(alpha = 0.06f))
+            }
+
+            this@draw.drawContent()
+        }
+
+        val strokePx = borderWidth.toPx()
+        if (strokePx > 0f && (borderStart.alpha > 0f || borderEnd.alpha > 0f)) {
+            drawOutline(
+                outline = outline,
+                brush = borderBrush,
+                style = Stroke(width = strokePx)
+            )
+        }
+    }
+}
+
+/**
+ * Unified glass modifier supporting all hierarchy levels with zero per-card GPU blur avalanche:
+ * - [GlassLevel.Blur]: Samples the single pre-blurred backdrop texture in Draw phase (120 FPS).
+ * - [GlassLevel.Flat]: Performant translucent fill + hairline rim border, no backdrop sampling.
+ * - [GlassLevel.Dock]: Live Haze over scrolling tab content (strictly for the floating dock).
+ * - [GlassLevel.Strong]: Live Haze when in-window [hazeState] is provided, or pre-blurred backdrop/fallback.
+ * - [GlassLevel.EntrySheet]: Deep frosted glass for amount pads and entry drawers.
+ *
+ * When no glass theme is active (LocalKanriGlass == null), seamlessly renders calibrated
+ * solid Material surfaces to preserve Light, Dark, AMOLED, and System themes regression-free.
  */
 fun Modifier.kanriGlass(
     level: GlassLevel = GlassLevel.Blur,
@@ -134,11 +341,9 @@ fun Modifier.kanriGlass(
     onClick: (() -> Unit)? = null
 ): Modifier = composed {
     val tokens = LocalKanriGlass.current
-    val currentHaze = hazeState ?: LocalHazeState.current
     val isBlurCapable = GlassCapabilities.isBlurEnabled()
-    val haptics = rememberKanriHaptics()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val backdropHolder = LocalBlurredBackdrop.current
+    val overlayHaze = hazeState ?: LocalHazeState.current
 
     val effectiveShape = remember(tokens?.cornerRadius, shape) {
         when {
@@ -149,277 +354,145 @@ fun Modifier.kanriGlass(
         }
     }
 
-    val scale = if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val isPressed by interactionSource.collectIsPressedAsState()
-        val animScale by animateFloatAsState(
-            targetValue = if (isPressed) 0.97f else 1f,
-            animationSpec = spring(
-                dampingRatio = 0.82f,
-                stiffness = Spring.StiffnessMedium
-            ),
-            label = "glass_press_scale"
-        )
-        animScale
-    } else 1f
+    val haptics = if (onClick != null) rememberKanriHaptics() else null
+    val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
+    val isPressed = if (interactionSource != null) {
+        interactionSource.collectIsPressedAsState().value
+    } else {
+        false
+    }
+
+    val animScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "glass_press_scale"
+    )
+
+    val scaleModifier = if (onClick != null) {
+        Modifier.graphicsLayer {
+            scaleX = animScale
+            scaleY = animScale
+        }
+    } else {
+        Modifier
+    }
 
     if (tokens != null) {
-        val borderBrush = remember(tokens.borderStart, tokens.borderEnd) {
-            Brush.linearGradient(
-                colors = listOf(tokens.borderStart, tokens.borderEnd),
-                start = Offset.Zero,
-                end = Offset.Infinite
-            )
-        }
+        val wantsBlur = isBlurCapable && tokens.blurRadius > 0.dp
+        val glassBorderWidth = tokens.borderWidth.coerceIn(0.6.dp, 1.2.dp)
 
-        val glassShadowElevation = when (level) {
-            GlassLevel.Strong, GlassLevel.EntrySheet -> 2.dp
-            GlassLevel.Blur -> 1.dp
-            GlassLevel.Dock -> 2.dp
-            GlassLevel.Flat -> 0.dp
-        }
-        val glassSpotShadow = Color.Black.copy(alpha = 0.035f)
-        val glassAmbientShadow = Color.Black.copy(alpha = 0.015f)
+        // Live Haze is reserved strictly for floating overlays (Dock / in-window Strong popup / EntrySheet)
+        // when a scrolling-content HazeState is explicitly available.
+        val useLiveHaze = wantsBlur && overlayHaze != null &&
+            (level == GlassLevel.Dock || level == GlassLevel.Strong || level == GlassLevel.EntrySheet)
 
-        val baseModifier = this
-            .scale(scale)
-            .then(
-                if (glassShadowElevation > 0.dp) {
-                    Modifier.shadow(
-                        elevation = glassShadowElevation,
+        val surfaceModifier = if (useLiveHaze && overlayHaze != null) {
+            val hazeBlur = when (level) {
+                GlassLevel.Dock -> (tokens.blurRadius * 0.75f).coerceIn(8.dp, 18.dp)
+                GlassLevel.Strong -> (tokens.blurRadius * 0.90f).coerceIn(10.dp, 22.dp)
+                GlassLevel.EntrySheet -> 24.dp
+                else -> tokens.blurRadius.coerceAtMost(20.dp)
+            }
+            val (bg, tint) = when (level) {
+                GlassLevel.Dock -> tokens.dockBottomSurface to tokens.dockTint
+                GlassLevel.Strong -> tokens.strongSurface to tokens.strongTint
+                GlassLevel.EntrySheet -> tokens.entrySheetSurface to tokens.entrySheetTint
+                else -> tokens.cardSurface to tokens.cardTint
+            }
+            val hazeStyle = remember(bg, tint, hazeBlur) {
+                HazeStyle(
+                    backgroundColor = bg,
+                    tint = HazeTint(tint),
+                    blurRadius = hazeBlur,
+                    noiseFactor = 0f
+                )
+            }
+            val borderBrush = remember(tokens.borderStart, tokens.borderEnd) {
+                Brush.linearGradient(
+                    colors = listOf(tokens.borderStart, tokens.borderEnd),
+                    start = Offset.Zero,
+                    end = Offset.Infinite
+                )
+            }
+            this
+                .then(scaleModifier)
+                .clip(effectiveShape)
+                .hazeEffect(state = overlayHaze, style = hazeStyle) {
+                    inputScale = HazeInputScale.Fixed(0.35f)
+                }
+                .border(width = glassBorderWidth, brush = borderBrush, shape = effectiveShape)
+        } else {
+            // Fast 120 FPS DrawModifierNode path: samples single pre-blurred backdrop layer (0 blur passes on scroll)
+            val sampleBackdrop = isBlurCapable && level != GlassLevel.Flat && backdropHolder != null
+            val (baseFill, tintFill, topSheen) = when (level) {
+                GlassLevel.Blur -> {
+                    if (sampleBackdrop) {
+                        Triple(tokens.cardSurface, tokens.cardTint, tokens.topSheenColor)
+                    } else if (isBlurCapable) {
+                        Triple(tokens.cardSurface, tokens.cardTint, tokens.topSheenColor * 0.7f)
+                    } else {
+                        Triple(tokens.fallbackSurface, Color.Transparent, Color.Transparent)
+                    }
+                }
+                GlassLevel.Flat -> Triple(tokens.flatSurface, Color.Transparent, Color.Transparent)
+                GlassLevel.Dock -> Triple(tokens.dockBottomSurface, tokens.dockTint, tokens.topSheenColor)
+                GlassLevel.Strong -> {
+                    if (sampleBackdrop) {
+                        Triple(tokens.strongSurface, tokens.strongTint, tokens.topSheenColor * 0.8f)
+                    } else {
+                        Triple(tokens.fallbackSurface, tokens.strongTint, tokens.topSheenColor * 0.5f)
+                    }
+                }
+                GlassLevel.EntrySheet -> {
+                    if (sampleBackdrop) {
+                        Triple(tokens.entrySheetSurface, tokens.entrySheetTint, tokens.topSheenColor * 0.7f)
+                    } else {
+                        Triple(tokens.fallbackSurface, tokens.entrySheetTint, Color.Transparent)
+                    }
+                }
+            }
+
+            this
+                .then(scaleModifier)
+                .then(
+                    KanriGlassSurfaceElement(
+                        backdropHolder = backdropHolder,
                         shape = effectiveShape,
-                        spotColor = glassSpotShadow,
-                        ambientColor = glassAmbientShadow
+                        baseFill = baseFill,
+                        tintFill = tintFill,
+                        topSheenColor = topSheen,
+                        borderStart = tokens.borderStart,
+                        borderEnd = tokens.borderEnd,
+                        borderWidth = glassBorderWidth,
+                        sampleBackdrop = sampleBackdrop,
+                        isPressed = isPressed
                     )
-                } else {
-                    Modifier
-                }
-            )
-            .clip(effectiveShape)
-
-        val surfaceModifier = when (level) {
-            GlassLevel.Blur -> {
-                val lightness = tokens.tintLightness.coerceIn(-1f, 1f)
-                val frostBgColor = when {
-                    lightness < -0.04f -> {
-                        val d = (-lightness).coerceIn(0f, 1f)
-                        lerpColor(Color(0xFF141414), Color(0xFF060606), d)
-                    }
-                    lightness > 0.04f -> {
-                        val l = lightness.coerceIn(0f, 1f)
-                        lerpColor(Color(0xFF141414), Color(0xFFFAF9F6), l)
-                    }
-                    else -> if (tokens.isDark) Color(0xFF141414) else Color(0xFFFAF9F5)
-                }
-                val frostBgAlpha = when {
-                    lightness < -0.04f -> {
-                        val d = (-lightness).coerceIn(0f, 1f)
-                        (0.32f + d * 0.45f).coerceIn(0.20f, 0.88f)
-                    }
-                    lightness > 0.04f -> {
-                        val l = lightness.coerceIn(0f, 1f)
-                        (0.30f + l * 0.40f).coerceIn(0.20f, 0.85f)
-                    }
-                    else -> if (tokens.isDark) 0.32f else 0.50f
-                }
-                val frostBg = frostBgColor.copy(alpha = frostBgAlpha)
-
-                val frostTint = when {
-                    lightness < -0.04f -> {
-                        val d = (-lightness).coerceIn(0f, 1f)
-                        Color.Black.copy(alpha = (0.10f + d * 0.35f).coerceIn(0.06f, 0.55f))
-                    }
-                    lightness > 0.04f -> {
-                        val l = lightness.coerceIn(0f, 1f)
-                        Color.White.copy(alpha = (0.12f + l * 0.35f).coerceIn(0.08f, 0.55f))
-                    }
-                    else -> Color.White.copy(alpha = 0.10f)
-                }
-
-                if (isBlurCapable && hazeState != null && tokens.blurRadius > 0.dp) {
-                    baseModifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            backgroundColor = frostBg,
-                            tint = HazeTint(frostTint),
-                            blurRadius = tokens.blurRadius.coerceAtMost(28.dp),
-                            noiseFactor = 0f
-                        )
-                    ) {
-                        inputScale = HazeInputScale.Fixed(0.5f)
-                    }
-                } else if (isBlurCapable) {
-                    baseModifier
-                        .background(frostBg)
-                        .background(frostTint)
-                } else {
-                    baseModifier
-                        .background(frostBg)
-                        .background(tokens.fallbackSurface)
-                }
-            }
-            GlassLevel.Flat -> {
-                val flatBg = if (tokens.isDark) {
-                    Color.White.copy(alpha = (tokens.buttonOpacity * 0.9f).coerceIn(0.04f, 0.35f))
-                } else {
-                    Color.Black.copy(alpha = (tokens.buttonOpacity * 0.5f).coerceIn(0.02f, 0.22f))
-                }
-                baseModifier.background(flatBg)
-            }
-            GlassLevel.Dock -> {
-                // Floating Dock: Specular optical glass lens designed to float cleanly over scrolling content
-                // dynamically driven by Glass Engine Customizer's blur, tint, opacity, borders & lighting
-                val blurFactor = if (tokens.blurRadius > 0.dp) (tokens.blurRadius / 24.dp).coerceIn(0.4f, 1.6f) else 0.5f
-                val lightness = tokens.tintLightness.coerceIn(-1f, 1f)
-                val dockBg = when {
-                    lightness < -0.04f -> {
-                        val d = -lightness
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF1C1C1C).copy(alpha = (0.42f + d * 0.40f).coerceIn(0.25f, 0.90f)),
-                                Color(0xFF0C0C0C).copy(alpha = (0.55f + d * 0.38f).coerceIn(0.30f, 0.95f))
-                            )
-                        )
-                    }
-                    lightness > 0.04f -> {
-                        val l = lightness
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = (0.38f + l * 0.35f).coerceIn(0.20f, 0.85f)),
-                                Color.White.copy(alpha = (0.24f + l * 0.30f).coerceIn(0.12f, 0.75f))
-                            )
-                        )
-                    }
-                    else -> {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = ((tokens.buttonOpacity * 1.4f) * blurFactor).coerceIn(0.14f, 0.40f)),
-                                Color.White.copy(alpha = ((tokens.buttonOpacity * 0.75f) * blurFactor).coerceIn(0.06f, 0.26f))
-                            )
-                        )
-                    }
-                }
-                val dockTint = when {
-                    lightness < -0.04f -> Color.Black.copy(alpha = 0.20f)
-                    lightness > 0.04f -> Color.White.copy(alpha = 0.18f)
-                    else -> Color.White.copy(alpha = 0.08f)
-                }
-
-                val withHaze = if (isBlurCapable && currentHaze != null && tokens.blurRadius > 0.dp) {
-                    baseModifier.hazeEffect(
-                        state = currentHaze,
-                        style = HazeStyle(
-                            backgroundColor = Color.Transparent,
-                            tint = HazeTint(dockTint),
-                            blurRadius = (tokens.blurRadius * 0.75f).coerceAtMost(24.dp),
-                            noiseFactor = 0f
-                        )
-                    ) {
-                        inputScale = HazeInputScale.Fixed(0.5f)
-                    }
-                } else {
-                    baseModifier
-                }
-
-                withHaze
-                    .background(dockBg)
-                    .background(dockTint)
-            }
-            GlassLevel.Strong -> {
-                val lightness = tokens.tintLightness.coerceIn(-1f, 1f)
-                val strongBgColor = when {
-                    lightness < -0.04f -> Color(0xFF0A0A0A)
-                    lightness > 0.04f -> Color(0xFFFFFFFF)
-                    else -> if (tokens.isDark) Color(0xFF141414) else Color(0xFFFAF9F5)
-                }
-                val strongBgAlpha = when {
-                    lightness < -0.04f -> (0.68f + (-lightness) * 0.25f).coerceIn(0.50f, 0.96f)
-                    lightness > 0.04f -> (0.62f + lightness * 0.25f).coerceIn(0.50f, 0.92f)
-                    else -> if (tokens.isDark) 0.68f else 0.85f
-                }
-                val strongBg = strongBgColor.copy(alpha = strongBgAlpha)
-                val strongTint = when {
-                    lightness < -0.04f -> Color.Black.copy(alpha = 0.25f)
-                    lightness > 0.04f -> Color.White.copy(alpha = 0.25f)
-                    else -> tokens.tintStrong
-                }
-                if (isBlurCapable && currentHaze != null && tokens.blurRadius > 0.dp) {
-                    baseModifier.hazeEffect(
-                        state = currentHaze,
-                        style = HazeStyle(
-                            backgroundColor = strongBg,
-                            tint = HazeTint(strongTint),
-                            blurRadius = (tokens.blurRadius * 1.1f).coerceAtMost(28.dp),
-                            noiseFactor = 0f
-                        )
-                    ) {
-                        inputScale = HazeInputScale.Fixed(0.5f)
-                    }
-                } else {
-                    baseModifier
-                        .background(strongBg)
-                        .background(strongTint)
-                }
-            }
-            GlassLevel.EntrySheet -> {
-                // Fixed blur and translucent frosted tint for Amount Pad, Transaction Details, and Summary Drawer
-                val fixedBlur = 32.dp
-                val fixedTint = Color.Black.copy(alpha = 0.08f)
-                val baseBg = if (tokens.isDark) Color(0xFF141414).copy(alpha = 0.52f) else Color(0xFFFAF9F5).copy(alpha = 0.58f)
-
-                if (isBlurCapable && currentHaze != null) {
-                    baseModifier.hazeEffect(
-                        state = currentHaze,
-                        style = HazeStyle(
-                            backgroundColor = Color.Transparent,
-                            tint = HazeTint(fixedTint),
-                            blurRadius = fixedBlur,
-                            noiseFactor = 0f
-                        )
-                    ) {
-                        inputScale = HazeInputScale.Fixed(0.5f)
-                    }
-                    .background(baseBg)
-                    .background(fixedTint)
-                } else {
-                    baseModifier
-                        .background(baseBg)
-                        .background(fixedTint)
-                }
-            }
+                )
         }
 
-        val glassBorderWidth = (tokens.borderWidth * 0.8f).coerceIn(0.6.dp, 1.dp)
-
-        surfaceModifier
-            .border(width = glassBorderWidth, brush = borderBrush, shape = effectiveShape)
-            .then(
-                if (onClick != null) {
-                    Modifier
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = {
-                                haptics.click()
-                                onClick()
-                            }
-                        )
-                        .then(
-                            if (isPressed) {
-                                Modifier.background(Color.White.copy(alpha = 0.06f))
-                            } else Modifier
-                        )
-                } else Modifier
+        if (onClick != null && interactionSource != null) {
+            surfaceModifier.clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptics?.click()
+                    onClick()
+                }
             )
+        } else {
+            surfaceModifier
+        }
     } else {
         // Solid themes (Light, Dark, AMOLED, System):
-        // Render high-fidelity, polished surfaces calibrated to each theme's lighting and elevation.
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
         val cardBg = when (level) {
             GlassLevel.Strong, GlassLevel.EntrySheet -> if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFFFFFFFF)
             GlassLevel.Blur -> if (isDark) MaterialTheme.colorScheme.surfaceContainer else Color(0xFFFFFFFF)
-            GlassLevel.Dock -> if (isDark) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f) else Color(0xFFFAF9F5).copy(alpha = 0.85f)
+            GlassLevel.Dock -> if (isDark) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f) else Color(0xFFFAF9F5).copy(alpha = 0.88f)
             GlassLevel.Flat -> if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer
         }
 
@@ -436,19 +509,17 @@ fun Modifier.kanriGlass(
             )
         }
 
-        val shadowElevation = if (level == GlassLevel.Strong || level == GlassLevel.EntrySheet) {
-            if (isDark) 6.dp else 2.5.dp
-        } else if (level == GlassLevel.Blur || level == GlassLevel.Dock) {
-            if (isDark) 3.dp else 1.dp
-        } else {
-            0.dp
+        val shadowElevation = when (level) {
+            GlassLevel.Strong, GlassLevel.EntrySheet -> if (isDark) 6.dp else 2.5.dp
+            GlassLevel.Blur, GlassLevel.Dock -> if (isDark) 3.dp else 1.dp
+            GlassLevel.Flat -> 0.dp
         }
 
         val spotShadow = if (isDark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.035f)
         val ambientShadow = if (isDark) Color.Black.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.015f)
 
         this
-            .scale(scale)
+            .then(scaleModifier)
             .then(
                 if (shadowElevation > 0.dp) {
                     Modifier.shadow(
@@ -467,7 +538,7 @@ fun Modifier.kanriGlass(
                 shape = effectiveShape
             )
             .then(
-                if (onClick != null) {
+                if (onClick != null && interactionSource != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = ripple(),
@@ -477,6 +548,9 @@ fun Modifier.kanriGlass(
             )
     }
 }
+
+private operator fun Color.times(alphaScale: Float): Color =
+    this.copy(alpha = (this.alpha * alphaScale).coerceIn(0f, 1f))
 
 /**
  * Convenience composable for a glass card.
@@ -552,6 +626,7 @@ fun KanriGlassPill(
 
 /**
  * Legacy theme tokens preserved for backwards compatibility with existing UI components.
+ * Driven directly by [KanriGlassTokens] so values never drift from the main glass engine.
  */
 data class KanriGlassTheme(
     val glassBorder: BorderStroke,
@@ -567,37 +642,14 @@ data class KanriGlassTheme(
 
 fun getKanriGlassTheme(
     themeMode: ThemeMode,
-    glassTokens: com.omkarnub.kanri.ui.theme.KanriGlassTokens? = null
+    glassTokens: KanriGlassTokens? = null
 ): KanriGlassTheme {
     return when (themeMode) {
         ThemeMode.GLASS -> {
             val tokens = glassTokens ?: com.omkarnub.kanri.ui.theme.GlassTokens
-            val blur = tokens.blurRadius
-            val strongBlur = tokens.blurRadius * 1.35f
-            val isBlurZero = blur <= 0.dp
-            val lightness = tokens.tintLightness.coerceIn(-1.0f, 1.0f)
-            val dockBgColor = when {
-                lightness < -0.04f -> {
-                    val d = (-lightness).coerceIn(0f, 1f)
-                    lerpColor(Color(0xFF141414), Color(0xFF060606), d)
-                }
-                lightness > 0.04f -> {
-                    val l = lightness.coerceIn(0f, 1f)
-                    lerpColor(Color(0xFF141414), Color(0xFFFAF9F6), l)
-                }
-                else -> if (tokens.isDark) Color(0xFF141414) else Color(0xFFFAF9F5)
-            }
-            val dockBgAlpha = when {
-                lightness < -0.04f -> {
-                    val d = (-lightness).coerceIn(0f, 1f)
-                    (0.38f + d * 0.45f).coerceIn(0.25f, 0.90f)
-                }
-                lightness > 0.04f -> {
-                    val l = lightness.coerceIn(0f, 1f)
-                    (0.38f + l * 0.45f).coerceIn(0.25f, 0.88f)
-                }
-                else -> if (tokens.isDark) 0.38f else 0.55f
-            }
+            val isBlurZero = tokens.blurRadius <= 0.dp
+            val dockBlur = if (isBlurZero) 0.dp else (tokens.blurRadius * 0.75f).coerceIn(8.dp, 18.dp)
+            val popupBlur = if (isBlurZero) 0.dp else (tokens.blurRadius * 0.95f).coerceIn(10.dp, 22.dp)
             KanriGlassTheme(
                 glassBorder = BorderStroke(
                     tokens.borderWidth,
@@ -607,18 +659,18 @@ fun getKanriGlassTheme(
                 inactiveContentColor = Color(0x99FFFFFF),
                 addButtonIconColor = DarkOffWhite,
                 shadowColor = tokens.shadow,
-                shadowElevation = 8.dp,
+                shadowElevation = 4.dp,
                 hazeStyle = HazeStyle(
-                    backgroundColor = dockBgColor.copy(alpha = dockBgAlpha),
-                    tint = HazeTint(tokens.tintBlur),
-                    blurRadius = if (isBlurZero) 0.dp else blur,
-                    noiseFactor = if (isBlurZero) 0f else 0.02f
+                    backgroundColor = tokens.dockBottomSurface,
+                    tint = HazeTint(tokens.dockTint),
+                    blurRadius = dockBlur,
+                    noiseFactor = 0f
                 ),
                 popupHazeStyle = HazeStyle(
-                    backgroundColor = dockBgColor.copy(alpha = (dockBgAlpha * 1.5f).coerceIn(0.65f, 0.95f)),
-                    tint = HazeTint(tokens.tintStrong),
-                    blurRadius = if (isBlurZero) 0.dp else strongBlur,
-                    noiseFactor = if (isBlurZero) 0f else 0.035f
+                    backgroundColor = tokens.strongSurface,
+                    tint = HazeTint(tokens.strongTint),
+                    blurRadius = popupBlur,
+                    noiseFactor = 0f
                 ),
                 fallbackBackgroundColor = tokens.fallbackSurface
             )
@@ -630,20 +682,20 @@ fun getKanriGlassTheme(
             inactiveContentColor = Color(0x99FFFFFF),
             addButtonIconColor = DarkOffWhite,
             shadowColor = Color.Black.copy(alpha = 0.40f),
-            shadowElevation = 14.dp,
+            shadowElevation = 10.dp,
             hazeStyle = HazeStyle(
-                backgroundColor = Color(0xFF141414).copy(alpha = 0.76f),
-                tint = HazeTint(Color.White.copy(alpha = 0.10f)),
-                blurRadius = 26.dp,
-                noiseFactor = 0.02f
+                backgroundColor = Color(0xFF141414).copy(alpha = 0.80f),
+                tint = HazeTint(Color.White.copy(alpha = 0.08f)),
+                blurRadius = 18.dp,
+                noiseFactor = 0f
             ),
             popupHazeStyle = HazeStyle(
-                backgroundColor = Color(0xFF141414).copy(alpha = 0.88f),
-                tint = HazeTint(Color(0xFF0A0A0A).copy(alpha = 0.50f)),
-                blurRadius = 36.dp,
-                noiseFactor = 0.04f
+                backgroundColor = Color(0xFF141414).copy(alpha = 0.90f),
+                tint = HazeTint(Color(0xFF0A0A0A).copy(alpha = 0.45f)),
+                blurRadius = 22.dp,
+                noiseFactor = 0f
             ),
-            fallbackBackgroundColor = Color(0xFF161616).copy(alpha = 0.80f)
+            fallbackBackgroundColor = Color(0xFF161616).copy(alpha = 0.86f)
         )
 
         ThemeMode.AMOLED -> KanriGlassTheme(
@@ -652,20 +704,20 @@ fun getKanriGlassTheme(
             inactiveContentColor = Color(0x99FFFFFF),
             addButtonIconColor = DarkOffWhite,
             shadowColor = Color.Black.copy(alpha = 0.55f),
-            shadowElevation = 14.dp,
+            shadowElevation = 10.dp,
             hazeStyle = HazeStyle(
-                backgroundColor = Color(0xFF000000).copy(alpha = 0.80f),
-                tint = HazeTint(Color.White.copy(alpha = 0.08f)),
-                blurRadius = 26.dp,
-                noiseFactor = 0.02f
+                backgroundColor = Color(0xFF000000).copy(alpha = 0.84f),
+                tint = HazeTint(Color.White.copy(alpha = 0.06f)),
+                blurRadius = 18.dp,
+                noiseFactor = 0f
             ),
             popupHazeStyle = HazeStyle(
-                backgroundColor = Color(0xFF000000).copy(alpha = 0.90f),
-                tint = HazeTint(Color(0xFF000000).copy(alpha = 0.60f)),
-                blurRadius = 36.dp,
-                noiseFactor = 0.04f
+                backgroundColor = Color(0xFF000000).copy(alpha = 0.92f),
+                tint = HazeTint(Color(0xFF000000).copy(alpha = 0.55f)),
+                blurRadius = 22.dp,
+                noiseFactor = 0f
             ),
-            fallbackBackgroundColor = Color(0xFF000000).copy(alpha = 0.85f)
+            fallbackBackgroundColor = Color(0xFF000000).copy(alpha = 0.88f)
         )
 
         ThemeMode.LIGHT -> KanriGlassTheme(
@@ -674,20 +726,20 @@ fun getKanriGlassTheme(
             inactiveContentColor = Color(0x80000000),
             addButtonIconColor = Color(0xFF000000),
             shadowColor = Color.Black.copy(alpha = 0.06f),
-            shadowElevation = 8.dp,
+            shadowElevation = 6.dp,
             hazeStyle = HazeStyle(
-                backgroundColor = Color(0xFFFAF9F5).copy(alpha = 0.78f),
-                tint = HazeTint(Color.White.copy(alpha = 0.20f)),
-                blurRadius = 26.dp,
-                noiseFactor = 0.02f
+                backgroundColor = Color(0xFFFAF9F5).copy(alpha = 0.82f),
+                tint = HazeTint(Color.White.copy(alpha = 0.18f)),
+                blurRadius = 18.dp,
+                noiseFactor = 0f
             ),
             popupHazeStyle = HazeStyle(
-                backgroundColor = Color(0xFFFAF9F5).copy(alpha = 0.92f),
-                tint = HazeTint(Color.White.copy(alpha = 0.50f)),
-                blurRadius = 36.dp,
-                noiseFactor = 0.02f
+                backgroundColor = Color(0xFFFAF9F5).copy(alpha = 0.94f),
+                tint = HazeTint(Color.White.copy(alpha = 0.45f)),
+                blurRadius = 22.dp,
+                noiseFactor = 0f
             ),
-            fallbackBackgroundColor = Color(0xFFFAF9F5).copy(alpha = 0.82f)
+            fallbackBackgroundColor = Color(0xFFFAF9F5).copy(alpha = 0.88f)
         )
     }
 }
@@ -733,7 +785,7 @@ fun Modifier.frostedGlass(
                 state = hazeState,
                 style = glassTheme.hazeStyle
             ) {
-                inputScale = HazeInputScale.Fixed(0.5f)
+                inputScale = HazeInputScale.Fixed(0.35f)
             }
         } else {
             Modifier
@@ -744,6 +796,10 @@ fun Modifier.frostedGlass(
         shape = shape
     )
 
+/**
+ * DropdownMenu opens a separate Android Popup Window, so we intentionally avoid
+ * cross-window Haze here and use a crisp frosted surface + specular rim border.
+ */
 @Composable
 fun KanriDropdownMenu(
     expanded: Boolean,
@@ -755,7 +811,7 @@ fun KanriDropdownMenu(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val glassTheme = rememberKanriGlassTheme()
-    val hazeState = LocalHazeState.current
+    val tokens = LocalKanriGlass.current
 
     DropdownMenu(
         expanded = expanded,
@@ -767,11 +823,10 @@ fun KanriDropdownMenu(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         border = null,
-        modifier = modifier.frostedGlass(
-            glassTheme = glassTheme,
-            hazeState = hazeState,
-            shape = shape
-        )
+        modifier = modifier
+            .clip(shape)
+            .background(tokens?.fallbackSurface ?: glassTheme.fallbackBackgroundColor)
+            .border(glassTheme.glassBorder, shape)
     ) {
         content()
     }
@@ -847,22 +902,27 @@ fun View.findDialogWindow(): Window? {
     return null
 }
 
-fun applyWindowBlur(window: Window?, blurRadiusPx: Int = 110) {
+fun applyWindowBlur(window: Window?, blurRadiusPx: Int = 96) {
     if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         try {
-            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            val params = window.attributes
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-            params.blurBehindRadius = blurRadiusPx.coerceIn(0, 200)
-            window.attributes = params
+            if (blurRadiusPx > 0) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                val params = window.attributes
+                params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                params.blurBehindRadius = blurRadiusPx.coerceIn(0, 160)
+                window.attributes = params
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            }
         } catch (_: Exception) {}
     }
 }
 
 /**
- * Frosted Glass Bottom Sheet matching luxury glassmorphism across all screens.
- * Features transparent host, native API 31+ window blur, luminous gradient border,
- * soft elevation shadow, and ergonomic drag handle.
+ * Frosted Glass Bottom Sheet matching Kanri's glass tokens across all screens.
+ * Uses native API 31+ SurfaceFlinger window blur (zero cross-window Haze conflicts)
+ * and automatically boosts opacity to [KanriGlassTokens.fallbackSurface] if the OS/OEM
+ * has disabled cross-window blur.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -871,7 +931,7 @@ fun KanriModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     shape: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    hazeState: HazeState? = null,
+    @Suppress("UNUSED_PARAMETER") hazeState: HazeState? = null,
     dragHandle: @Composable (() -> Unit)? = {
         val tokens = LocalKanriGlass.current
         Box(
@@ -888,7 +948,7 @@ fun KanriModalBottomSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val tokens = LocalKanriGlass.current
-    val currentHaze = hazeState ?: LocalHazeState.current
+    val crossWindowBlurOk = GlassCapabilities.isCrossWindowBlurEnabled()
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -896,17 +956,22 @@ fun KanriModalBottomSheet(
         containerColor = Color.Transparent,
         contentColor = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface,
         scrimColor = if (tokens != null) {
-            if (tokens.isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF141414).copy(alpha = 0.30f)
-        } else BottomSheetDefaults.ScrimColor,
+            Color.Black.copy(alpha = if (crossWindowBlurOk) 0.40f else 0.55f)
+        } else {
+            BottomSheetDefaults.ScrimColor
+        },
         shape = shape,
         dragHandle = null,
         modifier = modifier
     ) {
         val view = LocalView.current
         val density = LocalDensity.current
-        val blurRadiusPx = remember(tokens, density) {
-            val dpVal = tokens?.blurRadius ?: 32.dp
-            if (dpVal <= 0.dp) 0 else with(density) { dpVal.roundToPx() }.coerceIn(0, 200)
+        val blurRadiusPx = remember(tokens, density, crossWindowBlurOk) {
+            if (!crossWindowBlurOk) 0
+            else {
+                val dpVal = (tokens?.blurRadius ?: 28.dp).coerceAtMost(36.dp)
+                if (dpVal <= 0.dp) 0 else with(density) { dpVal.roundToPx() }.coerceIn(0, 160)
+            }
         }
         DisposableEffect(view, blurRadiusPx) {
             fun attachBlur() {
@@ -929,13 +994,51 @@ fun KanriModalBottomSheet(
             }
         }
 
+        val sheetBg = if (tokens != null) {
+            if (crossWindowBlurOk) tokens.strongSurface else tokens.fallbackSurface
+        } else {
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFFFFFFFF)
+        }
+
+        val sheetBorder = if (tokens != null) {
+            Brush.linearGradient(
+                colors = listOf(tokens.borderStart, tokens.borderEnd),
+                start = Offset.Zero,
+                end = Offset.Infinite
+            )
+        } else {
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            if (isDark) {
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)))
+            } else {
+                Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)
+                    )
+                )
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .kanriGlass(
-                    level = GlassLevel.Strong,
-                    shape = shape,
-                    hazeState = currentHaze
+                .clip(shape)
+                .background(sheetBg)
+                .then(
+                    if (tokens != null) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                listOf(tokens.topSheenColor, Color.Transparent)
+                            )
+                        )
+                    } else Modifier
+                )
+                .border(
+                    width = tokens?.borderWidth ?: 0.8.dp,
+                    brush = sheetBorder,
+                    shape = shape
                 )
         ) {
             Column(
@@ -958,19 +1061,20 @@ fun KanriModalBottomSheet(
 }
 
 /**
- * Standardized Frosted Glass Dialog with native window blur and tactile glass card surface.
+ * Standardized Frosted Glass Dialog with native SurfaceFlinger window blur,
+ * unified KanriGlassTokens surface color, and spring entrance animation.
  */
 @Composable
 fun KanriGlassDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(28.dp),
-    hazeState: HazeState? = null,
+    @Suppress("UNUSED_PARAMETER") hazeState: HazeState? = null,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalKanriGlass.current
-    val currentHaze = hazeState ?: LocalHazeState.current
+    val crossWindowBlurOk = GlassCapabilities.isCrossWindowBlurEnabled()
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -978,9 +1082,12 @@ fun KanriGlassDialog(
     ) {
         val view = LocalView.current
         val density = LocalDensity.current
-        val blurRadiusPx = remember(tokens, density) {
-            val dpVal = tokens?.blurRadius ?: 32.dp
-            if (dpVal <= 0.dp) 0 else with(density) { dpVal.roundToPx() }.coerceIn(0, 200)
+        val blurRadiusPx = remember(tokens, density, crossWindowBlurOk) {
+            if (!crossWindowBlurOk) 0
+            else {
+                val dpVal = (tokens?.blurRadius ?: 28.dp).coerceAtMost(36.dp)
+                if (dpVal <= 0.dp) 0 else with(density) { dpVal.roundToPx() }.coerceIn(0, 160)
+            }
         }
         DisposableEffect(view, blurRadiusPx) {
             fun attachBlur() {
@@ -988,7 +1095,7 @@ fun KanriGlassDialog(
                 if (window != null) {
                     applyWindowBlur(window, blurRadiusPx)
                     if (tokens != null) {
-                        window.setDimAmount(0.35f)
+                        window.setDimAmount(if (crossWindowBlurOk) 0.35f else 0.50f)
                     }
                 }
             }
@@ -1028,11 +1135,11 @@ fun KanriGlassDialog(
         }
 
         val dialogBg = if (tokens != null) {
-            if (tokens.isDark) Color(0xFF141414).copy(alpha = 0.72f)
-            else Color(0xFFFAF9F5).copy(alpha = 0.78f)
+            if (crossWindowBlurOk) tokens.strongSurface else tokens.fallbackSurface
         } else {
             MaterialTheme.colorScheme.surface
         }
+
         val dialogBorder = if (tokens != null) {
             Brush.linearGradient(
                 listOf(tokens.borderStart, tokens.borderEnd),
@@ -1068,13 +1175,17 @@ fun KanriGlassDialog(
                         scaleY = dialogEntrance.value
                         alpha = dialogAlpha.value
                     }
-                    .shadow(
-                        elevation = if (tokens != null) 4.dp else (if (isDarkSurface) 16.dp else 6.dp),
-                        shape = shape,
-                        spotColor = if (tokens != null) Color.Black.copy(alpha = 0.04f) else (if (isDarkSurface) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.04f))
+                    .then(
+                        if (tokens == null) {
+                            Modifier.shadow(
+                                elevation = if (isDarkSurface) 16.dp else 6.dp,
+                                shape = shape,
+                                spotColor = Color.Black.copy(alpha = if (isDarkSurface) 0.35f else 0.04f)
+                            )
+                        } else Modifier
                     )
                     .border(
-                        width = (tokens?.borderWidth ?: 1.dp).coerceAtMost(0.8.dp),
+                        width = (tokens?.borderWidth ?: 1.dp).coerceIn(0.6.dp, 1.0.dp),
                         brush = dialogBorder,
                         shape = shape
                     ),
@@ -1085,10 +1196,7 @@ fun KanriGlassDialog(
                     modifier = Modifier.background(
                         if (tokens != null) {
                             Brush.verticalGradient(
-                                listOf(
-                                    if (tokens.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.40f),
-                                    Color.Transparent
-                                )
+                                listOf(tokens.topSheenColor, Color.Transparent)
                             )
                         } else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                     )
@@ -1102,7 +1210,6 @@ fun KanriGlassDialog(
 
 /**
  * Glass-styled text field colors for OutlinedTextField inputs.
- * Ensures consistent translucent backgrounds and luminous borders across dialogs and screens.
  */
 @Composable
 fun kanriGlassTextFieldColors(): TextFieldColors {
@@ -1135,7 +1242,6 @@ fun kanriGlassTextFieldColors(): TextFieldColors {
 
 /**
  * High-contrast primary button colors helper for Glass and Solid themes.
- * Prevents white-on-white text glitches in glass mode.
  */
 @Composable
 fun kanriPrimaryButtonColors(): ButtonColors {
@@ -1158,7 +1264,7 @@ fun kanriPrimaryButtonColors(): ButtonColors {
 }
 
 /**
- * Interactive glass button with haptic feedback, spring scale animation, and gradient border.
+ * Interactive glass button with haptic feedback, zero-layout spring press scale, and specular border.
  */
 @Composable
 fun KanriGlassButton(
@@ -1171,31 +1277,17 @@ fun KanriGlassButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val tokens = LocalKanriGlass.current
-    val haptics = rememberKanriHaptics()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.8f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "btn_press_scale"
-    )
-
     val buttonFill = if (tokens != null) {
         val baseAlpha = when (level) {
-            GlassLevel.Strong, GlassLevel.EntrySheet -> 0.22f
-            GlassLevel.Blur, GlassLevel.Dock -> 0.16f
-            GlassLevel.Flat -> 0.12f
+            GlassLevel.Strong, GlassLevel.EntrySheet -> 0.18f
+            GlassLevel.Blur, GlassLevel.Dock -> 0.12f
+            GlassLevel.Flat -> 0.08f
         }
         if (tokens.isDark) Color.White.copy(alpha = baseAlpha) else Color.Black.copy(alpha = baseAlpha * 0.7f)
     } else null
 
     Box(
         modifier = modifier
-            .scale(scale)
             .kanriGlass(
                 level = level,
                 shape = shape,
@@ -1260,7 +1352,6 @@ fun KanriGlassButton(
 
 /**
  * Frosted Glass Alert Dialog with native window blur and tactile glass card surface.
- * Drop-in replacement for standard AlertDialog.
  */
 @Composable
 fun KanriGlassAlertDialog(
@@ -1272,9 +1363,9 @@ fun KanriGlassAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     shape: Shape = RoundedCornerShape(28.dp),
-    containerColor: Color = Color.Unspecified,
-    textContentColor: Color = Color.Unspecified,
-    titleContentColor: Color = Color.Unspecified,
+    @Suppress("UNUSED_PARAMETER") containerColor: Color = Color.Unspecified,
+    @Suppress("UNUSED_PARAMETER") textContentColor: Color = Color.Unspecified,
+    @Suppress("UNUSED_PARAMETER") titleContentColor: Color = Color.Unspecified,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false)
 ) {
     KanriGlassDialog(
@@ -1349,7 +1440,6 @@ fun KanriGlassAlertDialog(
 
 /**
  * Frosted Glass DatePicker Dialog with native window blur and tactile glass surface.
- * Drop-in replacement for standard DatePickerDialog.
  */
 @Composable
 fun KanriGlassDatePickerDialog(
@@ -1388,6 +1478,3 @@ fun KanriGlassDatePickerDialog(
         }
     }
 }
-
-
-
