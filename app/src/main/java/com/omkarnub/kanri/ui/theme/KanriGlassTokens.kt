@@ -173,72 +173,62 @@ fun createCustomGlassTokens(c: GlassCustomization): KanriGlassTokens {
     val entrySheetTint: Color
     val topSheenColor: Color
 
-    when {
-        lightness < -0.04f -> {
-            // Smoked obsidian glass: visibly darkens while keeping the blurred backdrop alive underneath
-            val d = (-lightness).coerceIn(0f, 1f)
-            val base = lerpColor(neutralBase, Color(0xFF060608), d)
-            tintBlur = lerpColor(Color.White, darkBase, 0.4f + d * 0.6f)
-                .copy(alpha = (0.06f + d * 0.30f).coerceIn(0.04f, 0.52f))
-            tintFlat = Color.Black.copy(alpha = (0.10f + d * 0.30f).coerceIn(0.06f, 0.46f))
-            tintStrong = Color(0xFF0E0E12).copy(alpha = (0.28f + d * 0.44f).coerceIn(0.22f, 0.80f))
-            fallbackSurface = Color(0xFF0D0D10).copy(alpha = (0.80f + d * 0.14f).coerceIn(0.74f, 0.94f))
+    // Continuous, perceptually calibrated tint curve across -1f..+1f:
+    // Zero jump at neutral (0f), and stays genuinely translucent frosted glass even at extremes.
+    val d = (-lightness).coerceIn(0f, 1f)
+    val l = lightness.coerceIn(0f, 1f)
+    topSheenColor = Color.Transparent
 
-            cardSurface = base.copy(alpha = (0.16f + d * 0.46f).coerceIn(0.14f, 0.64f))
-            cardTint = Color.Black.copy(alpha = (0.06f + d * 0.16f).coerceIn(0.04f, 0.24f))
-            flatSurface = Color.Black.copy(alpha = (0.16f + d * 0.26f).coerceIn(0.10f, 0.44f))
-            strongSurface = Color(0xFF0A0A0D).copy(alpha = (0.48f + d * 0.30f).coerceIn(0.42f, 0.82f))
-            strongTint = Color.Black.copy(alpha = 0.16f)
-            dockTopSurface = Color(0xFF16161C).copy(alpha = (0.32f + d * 0.34f).coerceIn(0.26f, 0.72f))
-            dockBottomSurface = Color(0xFF0B0B10).copy(alpha = (0.42f + d * 0.34f).coerceIn(0.32f, 0.78f))
-            dockTint = Color.Black.copy(alpha = (0.10f + d * 0.20f).coerceIn(0.06f, 0.34f))
-            entrySheetSurface = Color(0xFF101014).copy(alpha = (0.48f + d * 0.26f).coerceIn(0.42f, 0.78f))
-            entrySheetTint = Color.Black.copy(alpha = 0.10f)
-            topSheenColor = Color.Transparent
-        }
-        lightness > 0.04f -> {
-            // Luminous white frosted glass: icy Apple-style milkiness that catches background colors
-            val l = lightness.coerceIn(0f, 1f)
-            tintBlur = Color.White.copy(alpha = (0.08f + l * 0.30f).coerceIn(0.06f, 0.46f))
-            tintFlat = Color.White.copy(alpha = (0.10f + l * 0.24f).coerceIn(0.08f, 0.38f))
-            tintStrong = Color.White.copy(alpha = (0.20f + l * 0.36f).coerceIn(0.16f, 0.64f))
-            fallbackSurface = Color(0xFF1A1A20).copy(alpha = (0.76f + l * 0.14f).coerceIn(0.72f, 0.90f))
+    if (d > 0f) {
+        val base = lerpColor(neutralBase, Color(0xFF08080C), d)
+        tintBlur = lerpColor(Color.White, darkBase, d).copy(alpha = (0.06f + d * 0.14f).coerceIn(0.05f, 0.20f))
+        tintFlat = lerpColor(Color.White, Color.Black, d).copy(alpha = (0.06f + d * 0.14f).coerceIn(0.05f, 0.20f))
+        tintStrong = Color(0xFF101014).copy(alpha = (0.18f + d * 0.22f).coerceIn(0.16f, 0.42f))
+        fallbackSurface = Color(0xFF101014).copy(alpha = (0.82f + d * 0.10f).coerceIn(0.78f, 0.92f))
 
-            cardSurface = whiteBase.copy(alpha = (0.12f + l * 0.28f).coerceIn(0.10f, 0.42f))
-            cardTint = Color.White.copy(alpha = (0.06f + l * 0.14f).coerceIn(0.04f, 0.22f))
-            flatSurface = Color.White.copy(alpha = (0.12f + l * 0.20f).coerceIn(0.08f, 0.34f))
-            strongSurface = lerpColor(Color(0xFF22222A), whiteBase, l * 0.55f)
-                .copy(alpha = (0.44f + l * 0.24f).coerceIn(0.38f, 0.72f))
-            strongTint = Color.White.copy(alpha = 0.16f)
-            dockTopSurface = lerpColor(Color(0xFF24242C), whiteBase, l * 0.48f)
-                .copy(alpha = (0.30f + l * 0.26f).coerceIn(0.24f, 0.64f))
-            dockBottomSurface = lerpColor(Color(0xFF181820), whiteBase, l * 0.38f)
-                .copy(alpha = (0.36f + l * 0.24f).coerceIn(0.28f, 0.66f))
-            dockTint = Color.White.copy(alpha = (0.12f + l * 0.20f).coerceIn(0.10f, 0.36f))
-            entrySheetSurface = Color(0xFF1A1A22).copy(alpha = 0.44f)
-            entrySheetTint = Color.White.copy(alpha = 0.12f)
-            topSheenColor = Color.Transparent
-        }
-        else -> {
-            // Neutral crystal frosted glass (default): low dark base + crisp white frost wash
-            // so blurred background colors glow vividly through every card.
-            tintBlur = Color.White.copy(alpha = 0.08f)
-            tintFlat = Color.White.copy(alpha = 0.06f)
-            tintStrong = Color.White.copy(alpha = 0.14f)
-            fallbackSurface = Color(0xFF141418).copy(alpha = 0.84f)
+        cardSurface = base.copy(alpha = (0.11f + d * 0.24f).coerceIn(0.10f, 0.36f))
+        cardTint = lerpColor(Color.White, Color.Black, d).copy(alpha = (0.07f - d * 0.02f).coerceIn(0.04f, 0.08f))
+        flatSurface = lerpColor(Color.White, Color.Black, d).copy(alpha = (0.09f + d * 0.12f).coerceIn(0.06f, 0.22f))
+        strongSurface = Color(0xFF0C0C10).copy(alpha = (0.42f + d * 0.18f).coerceIn(0.38f, 0.62f))
+        strongTint = Color.Black.copy(alpha = (0.06f + d * 0.08f).coerceIn(0.04f, 0.14f))
+        dockTopSurface = Color(0xFF16161C).copy(alpha = (0.28f + d * 0.18f).coerceIn(0.24f, 0.48f))
+        dockBottomSurface = Color(0xFF0E0E14).copy(alpha = (0.36f + d * 0.18f).coerceIn(0.30f, 0.56f))
+        dockTint = lerpColor(Color.White, Color.Black, d).copy(alpha = (0.09f + d * 0.06f).coerceIn(0.06f, 0.16f))
+        entrySheetSurface = Color(0xFF121216).copy(alpha = (0.44f + d * 0.16f).coerceIn(0.40f, 0.62f))
+        entrySheetTint = Color.Black.copy(alpha = 0.08f)
+    } else if (l > 0f) {
+        tintBlur = Color.White.copy(alpha = (0.06f + l * 0.14f).coerceIn(0.06f, 0.20f))
+        tintFlat = Color.White.copy(alpha = (0.06f + l * 0.12f).coerceIn(0.06f, 0.18f))
+        tintStrong = Color.White.copy(alpha = (0.14f + l * 0.18f).coerceIn(0.12f, 0.34f))
+        fallbackSurface = Color(0xFF16161C).copy(alpha = (0.80f + l * 0.08f).coerceIn(0.76f, 0.88f))
 
-            cardSurface = neutralBase.copy(alpha = 0.12f)
-            cardTint = Color.White.copy(alpha = 0.10f)
-            flatSurface = Color.White.copy(alpha = (c.buttonOpacity * 0.72f).coerceIn(0.05f, 0.26f))
-            strongSurface = neutralBase.copy(alpha = 0.46f)
-            strongTint = Color.White.copy(alpha = 0.12f)
-            dockTopSurface = Color(0xFF1B1B22).copy(alpha = 0.30f)
-            dockBottomSurface = Color(0xFF101016).copy(alpha = 0.40f)
-            dockTint = Color.White.copy(alpha = 0.12f)
-            entrySheetSurface = neutralBase.copy(alpha = 0.46f)
-            entrySheetTint = Color.White.copy(alpha = 0.08f)
-            topSheenColor = Color.Transparent
-        }
+        // Smoothly lifts frost brightness without turning cards solid white
+        cardSurface = lerpColor(neutralBase, whiteBase, l * 0.65f).copy(alpha = (0.11f + l * 0.12f).coerceIn(0.10f, 0.24f))
+        cardTint = Color.White.copy(alpha = (0.07f + l * 0.09f).coerceIn(0.06f, 0.16f))
+        flatSurface = Color.White.copy(alpha = (0.09f + l * 0.10f).coerceIn(0.06f, 0.20f))
+        strongSurface = lerpColor(Color(0xFF1E1E26), whiteBase, l * 0.30f).copy(alpha = (0.42f + l * 0.12f).coerceIn(0.38f, 0.56f))
+        strongTint = Color.White.copy(alpha = (0.10f + l * 0.08f).coerceIn(0.08f, 0.18f))
+        dockTopSurface = lerpColor(Color(0xFF1E1E26), whiteBase, l * 0.26f).copy(alpha = (0.28f + l * 0.12f).coerceIn(0.24f, 0.42f))
+        dockBottomSurface = lerpColor(Color(0xFF14141C), whiteBase, l * 0.20f).copy(alpha = (0.36f + l * 0.10f).coerceIn(0.30f, 0.48f))
+        dockTint = Color.White.copy(alpha = (0.09f + l * 0.10f).coerceIn(0.08f, 0.20f))
+        entrySheetSurface = Color(0xFF181820).copy(alpha = 0.44f)
+        entrySheetTint = Color.White.copy(alpha = (0.08f + l * 0.06f).coerceIn(0.06f, 0.14f))
+    } else {
+        tintBlur = Color.White.copy(alpha = 0.06f)
+        tintFlat = Color.White.copy(alpha = 0.06f)
+        tintStrong = Color.White.copy(alpha = 0.14f)
+        fallbackSurface = Color(0xFF141418).copy(alpha = 0.82f)
+
+        cardSurface = neutralBase.copy(alpha = 0.11f)
+        cardTint = Color.White.copy(alpha = 0.07f)
+        flatSurface = Color.White.copy(alpha = (c.buttonOpacity * 0.68f).coerceIn(0.05f, 0.22f))
+        strongSurface = neutralBase.copy(alpha = 0.42f)
+        strongTint = Color.White.copy(alpha = 0.10f)
+        dockTopSurface = Color(0xFF1A1A22).copy(alpha = 0.28f)
+        dockBottomSurface = Color(0xFF101016).copy(alpha = 0.36f)
+        dockTint = Color.White.copy(alpha = 0.09f)
+        entrySheetSurface = neutralBase.copy(alpha = 0.44f)
+        entrySheetTint = Color.White.copy(alpha = 0.08f)
     }
 
     val borderStart = Color.White.copy(alpha = c.borderOpacity.coerceIn(0.0f, 0.85f))

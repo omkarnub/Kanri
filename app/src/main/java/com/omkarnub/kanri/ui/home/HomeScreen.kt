@@ -466,7 +466,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .kanriScrollEdgeFade(topFade = 12.dp, bottomFade = 36.dp)
+                    .then(if (tokens == null) Modifier.kanriScrollEdgeFade(topFade = 12.dp, bottomFade = 36.dp) else Modifier)
                     .verticalScroll(homeScrollState)
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)

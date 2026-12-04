@@ -233,20 +233,26 @@ fun GlassShaderBackground(
         }
     }
 
-    // Zero-recomposition touch-pause bridge: polls volatile MainActivity.isUserInteracting
-    // and only sends JS pause/resume when state transitions.
-    LaunchedEffect(webViewInstance, baseShouldAnimate, isResumed, pageLoadedUrl) {
-        val wv = webViewInstance ?: return@LaunchedEffect
+    // Zero-latency, zero-recomposition touch-pause bridge: pauses WebView on the exact
+    // same frame as ACTION_DOWN so 120Hz scrolling & flings have 0% WebView GPU contention.
+    DisposableEffect(webViewInstance, baseShouldAnimate, isResumed, pageLoadedUrl) {
+        val wv = webViewInstance
         var lastPaused: Boolean? = null
-        while (isActive) {
-            val shouldPause = !baseShouldAnimate || !isResumed || MainActivity.isUserInteracting
-            if (shouldPause != lastPaused) {
+        fun syncPause(interacting: Boolean) {
+            val shouldPause = !baseShouldAnimate || !isResumed || interacting
+            if (wv != null && shouldPause != lastPaused) {
                 lastPaused = shouldPause
                 try {
                     wv.evaluateJavascript("window.__kanriSetPause?.($shouldPause);", null)
                 } catch (_: Exception) {}
             }
-            delay(80L)
+        }
+        syncPause(MainActivity.isUserInteracting)
+        MainActivity.setInteractionListener { interacting ->
+            syncPause(interacting)
+        }
+        onDispose {
+            MainActivity.setInteractionListener(null)
         }
     }
 
@@ -313,22 +319,45 @@ fun GlassShaderBackground(
                                         window.__kanriHooked = true;
                                         window.__kanriPause = false;
                                         let pendingCbs = [];
-                                        const origRAF = window.requestAnimationFrame;
+                                        const origRAF = window.requestAnimationFrame.bind(window);
                                         let lastT = 0;
-                                        const interval = 1000 / 30;
+                                        const interval = 1000 / 24;
 
-                                        // Reusable downscaled offscreen canvas matching screen aspect ratio.
-                                        // Captures a crisp lossless PNG once the scene settles (and on viewport resize)
-                                        // so blurred glass cards never flicker or hard-cut every second.
                                         let offCv = null;
                                         let offCtx = null;
-                                        let hasSettledSnap = false;
+                                        let hasValidSnap = false;
+                                        let wantSnap = true;
+                                        let paintedFrames = 0;
 
-                                        window.__kanriCaptureSnap = function(force) {
-                                            if (!window.KanriBackdropBridge || !window.KanriBackdropBridge.onFrame) return;
-                                            if (!force && hasSettledSnap) return;
+                                        function isNonBlankFrame(ctx, w, h) {
+                                            try {
+                                                const d = ctx.getImageData(0, 0, w, h).data;
+                                                const pts = [
+                                                    [0.2, 0.2], [0.5, 0.2], [0.8, 0.2],
+                                                    [0.2, 0.5], [0.5, 0.5], [0.8, 0.5],
+                                                    [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]
+                                                ];
+                                                for (let i = 0; i < pts.length; i++) {
+                                                    const px = Math.floor(pts[i][0] * (w - 1));
+                                                    const py = Math.floor(pts[i][1] * (h - 1));
+                                                    const idx = (py * w + px) * 4;
+                                                    const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+                                                    // Reject untouched #0B0B0E (11,11,14) or pure black (0,0,0) cleared WebGL buffer
+                                                    if ((Math.abs(r - 11) + Math.abs(g - 11) + Math.abs(b - 14)) > 12 &&
+                                                        (r + g + b) > 12) {
+                                                        return true;
+                                                    }
+                                                }
+                                            } catch (e) {
+                                                return true;
+                                            }
+                                            return false;
+                                        }
+
+                                        window.__kanriCaptureSnap = function() {
+                                            if (!window.KanriBackdropBridge || !window.KanriBackdropBridge.onFrame) return false;
                                             const canvases = document.querySelectorAll('canvas');
-                                            if (!canvases || canvases.length === 0) return;
+                                            if (!canvases || canvases.length === 0) return false;
 
                                             const vw = window.innerWidth || 360;
                                             const vh = window.innerHeight || 800;
@@ -338,9 +367,9 @@ fun GlassShaderBackground(
                                                 offCv = document.createElement('canvas');
                                                 offCv.width = outW;
                                                 offCv.height = outH;
-                                                offCtx = offCv.getContext('2d', { alpha: false });
+                                                offCtx = offCv.getContext('2d', { alpha: false, willReadFrequently: true });
                                             }
-                                            if (!offCtx) return;
+                                            if (!offCtx) return false;
 
                                             offCtx.fillStyle = '#0B0B0E';
                                             offCtx.fillRect(0, 0, outW, outH);
@@ -371,14 +400,38 @@ fun GlassShaderBackground(
                                                 } catch (e) {}
                                             }
 
-                                            if (drewAny) {
-                                                hasSettledSnap = true;
+                                            if (drewAny && isNonBlankFrame(offCtx, outW, outH)) {
+                                                hasValidSnap = true;
+                                                wantSnap = false;
                                                 try {
                                                     const dataUrl = offCv.toDataURL('image/png');
                                                     window.KanriBackdropBridge.onFrame(dataUrl);
+                                                    return true;
                                                 } catch (e) {}
                                             }
+                                            return false;
                                         };
+
+                                        function scheduleWrapped(cb) {
+                                            return origRAF(function tick(time) {
+                                                // Always let the first valid frame paint & capture even if animation is paused
+                                                if (window.__kanriPause && hasValidSnap) {
+                                                    pendingCbs.push(cb);
+                                                    return;
+                                                }
+                                                if (hasValidSnap && (time - lastT < interval)) {
+                                                    origRAF(tick);
+                                                    return;
+                                                }
+                                                lastT = time;
+                                                paintedFrames++;
+                                                cb(time);
+                                                // Capture SYNCHRONOUSLY right after cb(time) while WebGL/Three.js buffer is hot
+                                                if (wantSnap || !hasValidSnap) {
+                                                    window.__kanriCaptureSnap();
+                                                }
+                                            });
+                                        }
 
                                         window.__kanriSetPause = function(pause) {
                                             const wasPaused = window.__kanriPause;
@@ -386,37 +439,29 @@ fun GlassShaderBackground(
                                             if (wasPaused && !pause && pendingCbs.length > 0) {
                                                 const list = pendingCbs.slice();
                                                 pendingCbs = [];
-                                                list.forEach(function(cb) { origRAF(cb); });
+                                                list.forEach(function(cb) { scheduleWrapped(cb); });
                                             }
                                         };
 
                                         window.requestAnimationFrame = function(cb) {
-                                            if (window.__kanriPause) {
+                                            if (window.__kanriPause && hasValidSnap) {
                                                 pendingCbs.push(cb);
                                                 return 0;
                                             }
-                                            return origRAF(function(time) {
-                                                if (window.__kanriPause) {
-                                                    pendingCbs.push(cb);
-                                                    return;
-                                                }
-                                                if (time - lastT < interval) {
-                                                    return origRAF(cb);
-                                                }
-                                                lastT = time;
-                                                cb(time);
-                                                // Capture first painted frame cleanly once; never spam periodic re-snaps
-                                                if (!hasSettledSnap) {
-                                                    window.__kanriCaptureSnap(false);
-                                                }
-                                            });
+                                            return scheduleWrapped(cb);
                                         };
 
-                                        // Two clean settled captures on load + re-capture on orientation/size change
-                                        setTimeout(function() { window.__kanriCaptureSnap(true); }, 300);
-                                        setTimeout(function() { window.__kanriCaptureSnap(true); }, 850);
+                                        // Request a fresh in-RAF settled capture after textures/shaders finish booting
+                                        setTimeout(function() { wantSnap = true; }, 450);
+                                        setTimeout(function() { wantSnap = true; }, 1100);
+                                        // Fallback ONLY for static non-RAF 2D scenes if RAF never fired
+                                        setTimeout(function() {
+                                            if (!hasValidSnap && paintedFrames === 0) {
+                                                window.__kanriCaptureSnap();
+                                            }
+                                        }, 700);
                                         window.addEventListener('resize', function() {
-                                            setTimeout(function() { window.__kanriCaptureSnap(true); }, 180);
+                                            wantSnap = true;
                                         });
                                     })();
                                     """.trimIndent(),

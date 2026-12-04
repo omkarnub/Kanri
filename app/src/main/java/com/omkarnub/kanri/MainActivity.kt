@@ -44,6 +44,20 @@ open class MainActivity : FragmentActivity() {
         @Volatile
         var isUserInteracting: Boolean = false
             private set
+
+        @Volatile
+        private var interactionListener: ((Boolean) -> Unit)? = null
+
+        fun setInteractionListener(listener: ((Boolean) -> Unit)?) {
+            interactionListener = listener
+        }
+
+        private fun updateInteracting(active: Boolean) {
+            if (isUserInteracting != active) {
+                isUserInteracting = active
+                interactionListener?.invoke(active)
+            }
+        }
     }
 
     private var resetInteractionRunnable: Runnable? = null
@@ -54,18 +68,16 @@ open class MainActivity : FragmentActivity() {
             MotionEvent.ACTION_DOWN,
             MotionEvent.ACTION_MOVE -> {
                 resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
-                if (!isUserInteracting) {
-                    isUserInteracting = true
-                }
+                updateInteracting(true)
             }
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> {
                 resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
                 val runnable = Runnable {
-                    isUserInteracting = false
+                    updateInteracting(false)
                 }
                 resetInteractionRunnable = runnable
-                interactionHandler.postDelayed(runnable, 850L)
+                interactionHandler.postDelayed(runnable, 1100L)
             }
         }
         return super.dispatchTouchEvent(ev)
@@ -255,7 +267,7 @@ open class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
-        isUserInteracting = false
+        updateInteracting(false)
         SecurityManager.onAppBackgrounded()
         val themePrefs = ThemePreferences.getInstance(applicationContext)
         AppIconManager.syncLauncherComponents(applicationContext, themePrefs.appIconStyle, themePrefs.themeMode)
