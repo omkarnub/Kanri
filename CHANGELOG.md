@@ -5,7 +5,7 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.20.2] - 2026-12-05
+## [1.3.1] - 2026-12-05
 
 ### Added
 - **Budget Alerts & Undo Delete (`BudgetAlertManager.kt`, `HomeViewModel.kt`, `MainNavigationScreen.kt`)**: Added budget threshold notifications (`BudgetAlertManager`) and an Undo delete snackbar in `MainNavigationScreen`.
@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SMS Parser Word-Boundary & Bank Patterns (`SmsParser.kt`, `BankSmsPatterns.kt`, `NotificationDeduplicationHelper.kt`)**: Fixed `\bpos\b` word-boundary matching in `detectSourceType` (preventing words like `deposited` from matching `SourceType.CARD`), plus hardened SMS/notification parsing and deduplication.
 - **Lifecycle, Security & Background Hardening (`MainActivity.kt`, `KanriApplication.kt`, `SecurityManager.kt`, `DatabaseKeyManager.kt`, `BackupCryptoHelper.kt`, `BackupRepository.kt`, `BootReceiver.kt`, `SmsReceiver.kt`, `KanriNotificationListenerService.kt`, `DailyReminderWorker.kt`, `BasePixelWidgetProvider.kt`)**: Added `rememberSaveable` for `showSplashScreen`, resolution-matched refresh rate selection, `!isChangingConfigurations` guard in `onStop`, and hardened DB/backup/receiver/worker safety.
 - **Data, Export & Search (`KanriDatabase.kt`, `TransactionDao.kt`, `SavingsGoalDao.kt`, `TransactionEntity.kt`, `CsvExporter.kt`, `DeltaCalculator.kt`, `StreakCalculator.kt`, `BudgetCalculator.kt`, `BudgetPreferences.kt`, `LendingMoneyEngine.kt`, `WalletBalanceCalculator.kt`, `SearchFilterModels.kt`, `SearchScreen.kt`, `SearchViewModel.kt`, `baseline-prof.txt`)**: Fixed edge cases in DAO queries, CSV export, calculators, search filters, and updated `baseline-prof.txt`.
-- **Version Bump**: Bumped version to `1.20.2` (Build 80).
+- **Version Bump**: Aligned version to `1.3.1` (Build 81) following the renumbered `v1.3.0` release.
 
 ## [1.20.1] - 2026-11-28
 
