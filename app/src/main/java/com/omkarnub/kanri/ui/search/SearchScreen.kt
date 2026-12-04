@@ -289,13 +289,23 @@ fun SearchScreen(
                     onClearFilters = { viewModel.clearAllFilters() }
                 )
             } else {
+                var visibleCount by remember(uiState.query, uiState.activeFilterCount, uiState.sortOption) {
+                    mutableStateOf(100)
+                }
+                val visibleItems = remember(uiState.filteredTransactions, visibleCount) {
+                    if (uiState.filteredTransactions.size <= visibleCount) {
+                        uiState.filteredTransactions
+                    } else {
+                        uiState.filteredTransactions.take(visibleCount)
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 100.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(
-                        items = uiState.filteredTransactions,
+                        items = visibleItems,
                         key = { it.transaction.id },
                         contentType = { "transaction_item" }
                     ) { item ->
@@ -332,6 +342,24 @@ fun SearchScreen(
                                         }
                                     }
                                 )
+                            }
+                        }
+                    }
+                    if (uiState.filteredTransactions.size > visibleItems.size) {
+                        item(key = "load_more_footer", contentType = "load_more") {
+                            val remaining = uiState.filteredTransactions.size - visibleItems.size
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { visibleCount += 100 },
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Text("Load more ($remaining remaining)")
+                                }
                             }
                         }
                     }

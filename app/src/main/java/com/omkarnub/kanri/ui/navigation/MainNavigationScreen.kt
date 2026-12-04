@@ -13,7 +13,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.omkarnub.kanri.data.db.LendingWithRepayments
 import com.omkarnub.kanri.data.db.TransactionWithCategory
@@ -99,6 +105,23 @@ fun MainNavigationScreen(
     val lendingViewModel: LendingViewModel = viewModel()
     val lendingHubViewModel: LendingHubViewModel = viewModel()
     val homeState by homeViewModel.uiState.collectAsState()
+    val recentlyDeletedTx by homeViewModel.recentlyDeletedTransaction.collectAsState()
+    val undoSnackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(recentlyDeletedTx) {
+        val deleted = recentlyDeletedTx ?: return@LaunchedEffect
+        val label = deleted.displayName?.takeIf { it.isNotBlank() } ?: deleted.counterparty ?: "Transaction"
+        val result = undoSnackbarHostState.showSnackbar(
+            message = "Deleted $label",
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            homeViewModel.undoLastDelete()
+        } else {
+            homeViewModel.clearUndoDelete()
+        }
+    }
     val lendingHubState by lendingHubViewModel.uiState.collectAsState()
 
     var showAddExpenseIncomeSheet by remember { mutableStateOf(false) }
@@ -252,7 +275,8 @@ fun MainNavigationScreen(
     val dockHazeState = remember { HazeState() }
 
     CompositionLocalProvider(LocalHazeState provides null) {
-        AnimatedContent(
+        Box(modifier = Modifier.fillMaxSize()) {
+            AnimatedContent(
             targetState = currentDestination,
             transitionSpec = {
                 val isPush = targetState.depth > initialState.depth ||
@@ -395,6 +419,14 @@ fun MainNavigationScreen(
                     )
                 }
             }
+        }
+
+            SnackbarHost(
+                hostState = undoSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 104.dp, start = 16.dp, end = 16.dp)
+            )
         }
 
         // Separate-window dialogs use native SurfaceFlinger window blur (no cross-window Haze)

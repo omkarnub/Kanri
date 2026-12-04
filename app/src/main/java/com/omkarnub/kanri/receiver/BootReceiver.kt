@@ -12,6 +12,12 @@ import com.omkarnub.kanri.ui.notification.NotificationAccessHelper
 import com.omkarnub.kanri.ui.notification.NotificationListenerWatchdogWorker
 import com.omkarnub.kanri.widget.KanriWidgetsUpdater
 import com.omkarnub.kanri.widget.MidnightWidgetResetWorker
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * Manifest-registered BroadcastReceiver for BOOT_COMPLETED.
@@ -33,27 +39,37 @@ class BootReceiver : BroadcastReceiver() {
             action == "com.htc.intent.action.QUICKBOOT_POWERON" ||
             action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
-            try {
-                // 1. Reschedule periodic notification watchdog worker (15 min)
-                NotificationListenerWatchdogWorker.schedule(context)
+            val pendingResult = goAsync()
+            val appContext = context.applicationContext
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    withTimeout(8_500L) {
+                        // 1. Reschedule periodic notification watchdog worker (15 min)
+                        NotificationListenerWatchdogWorker.schedule(appContext)
 
-                // 2. Re-bind NotificationListenerService if permission is active
-                if (NotificationAccessHelper.isNotificationAccessGranted(context)) {
-                    KanriNotificationListenerService.rebindService(context)
+                        // 2. Re-bind NotificationListenerService if permission is active
+                        if (NotificationAccessHelper.isNotificationAccessGranted(appContext)) {
+                            KanriNotificationListenerService.rebindService(appContext)
+                        }
+
+                        // 3. Re-initialize background schedulers
+                        DailyReminderScheduler.init(appContext)
+                        MidnightWidgetResetWorker.schedule(appContext)
+                        LendingReminderScheduler.init(appContext)
+
+                        // 4. Refresh all glanceable home screen widgets
+                        KanriWidgetsUpdater.updateAllWidgets(appContext)
+
+                        Log.i(TAG, "Successfully re-initialized Kanri background monitors on boot.")
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error initializing components in BootReceiver", e)
+                    CrashLogger.logHandledException(appContext, "BootReceiver.onReceive", e)
+                } finally {
+                    pendingResult.finish()
                 }
-
-                // 3. Re-initialize background schedulers
-                DailyReminderScheduler.init(context)
-                MidnightWidgetResetWorker.schedule(context)
-                LendingReminderScheduler.init(context)
-
-                // 4. Refresh all glanceable home screen widgets
-                KanriWidgetsUpdater.updateAllWidgets(context)
-
-                Log.i(TAG, "Successfully re-initialized Kanri background monitors on boot.")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error initializing components in BootReceiver", e)
-                CrashLogger.logHandledException(context, "BootReceiver.onReceive", e)
             }
         }
     }

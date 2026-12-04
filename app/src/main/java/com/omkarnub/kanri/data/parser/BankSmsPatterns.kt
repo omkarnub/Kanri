@@ -1,4 +1,4 @@
-﻿package com.omkarnub.kanri.data.parser
+package com.omkarnub.kanri.data.parser
 
 data class BankSmsPattern(
     val bankCode: String,
@@ -461,20 +461,35 @@ object BankSmsPatterns {
             }
     }
 
+    private val VPA_STRIP_REGEX = Regex("""[A-Z0-9.\-_]+@[A-Z0-9.\-_]+""")
+
+    private val SIGNATURE_REGEX_CACHE: List<Pair<BankSmsPattern, List<Pair<String, Regex>>>> by lazy {
+        ALL_PATTERNS.map { pattern ->
+            val sigs = (pattern.senderPrefixes + pattern.bankCode + pattern.bodyKeywords)
+                .map { it.uppercase() }
+                .distinct()
+                .map { s -> s to Regex("""[-/]${Regex.escape(s)}\b""") }
+            pattern to sigs
+        }
+    }
+
+    private val KEYWORD_REGEX_CACHE: List<Pair<BankSmsPattern, List<Regex>>> by lazy {
+        ALL_PATTERNS.map { pattern ->
+            pattern to pattern.bodyKeywords.map { kw -> Regex("""\b${Regex.escape(kw.uppercase())}\b""") }
+        }
+    }
+
     fun findByBody(body: String): BankSmsPattern? {
         val upper = body.uppercase()
-        // Strip out VPA handles like xyz@okaxis, abc@icici, 123@phonepe so they don't falsely match bank names
-        val textWithoutVpa = upper.replace(Regex("""[A-Z0-9.\-_]+@[A-Z0-9.\-_]+"""), " ")
+        val textWithoutVpa = upper.replace(VPA_STRIP_REGEX, " ")
 
         // Priority 1: Bank signature at end or after hyphen/slash (e.g. -BOB, -SBI, -HDFC, /5000-BOB)
-        for (pattern in ALL_PATTERNS) {
-            val signatures = pattern.senderPrefixes + pattern.bankCode + pattern.bodyKeywords
-            for (sig in signatures) {
-                val s = sig.uppercase()
+        for ((pattern, signatures) in SIGNATURE_REGEX_CACHE) {
+            for ((s, regex) in signatures) {
                 if (upper.endsWith("-$s") || upper.endsWith("/$s") ||
                     upper.contains("-$s ") || upper.contains("-$s.") ||
                     upper.contains("/$s ") || upper.contains("/$s.") ||
-                    Regex("""[-/]$s\b""").containsMatchIn(upper)
+                    regex.containsMatchIn(upper)
                 ) {
                     return pattern
                 }
@@ -491,9 +506,9 @@ object BankSmsPatterns {
         }
 
         // Priority 3: Word boundary match for keywords outside VPAs (e.g. \bBOB\b, \bSBI\b, \bHDFC\b)
-        for (pattern in ALL_PATTERNS) {
-            for (keyword in pattern.bodyKeywords) {
-                if (Regex("""\b${Regex.escape(keyword)}\b""").containsMatchIn(textWithoutVpa)) {
+        for ((pattern, keywordRegexes) in KEYWORD_REGEX_CACHE) {
+            for (regex in keywordRegexes) {
+                if (regex.containsMatchIn(textWithoutVpa)) {
                     return pattern
                 }
             }

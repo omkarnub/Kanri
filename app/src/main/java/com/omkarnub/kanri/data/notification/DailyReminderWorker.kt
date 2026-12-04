@@ -5,7 +5,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.omkarnub.kanri.MainActivityDarkDark
@@ -53,29 +58,23 @@ class DailyReminderWorker(
             todayCal.set(Calendar.MILLISECOND, 999)
             val todayEnd = todayCal.timeInMillis
 
-            // 1. Count uncategorized (needs_review or no category) transactions
+            // 1. Count unique transactions needing review or category (union, excluding duplicates & transfers)
             val allTx = db.transactionDao().getTransactionsWithCategoryBetweenSync(todayStart, todayEnd)
-            val uncategorizedCount = allTx.count { it.transaction.categoryId == null && !it.transaction.isTransfer }
-            val needsReviewCount = allTx.count { it.transaction.needsReview && !it.transaction.isTransfer }
-            val totalToReview = maxOf(uncategorizedCount, needsReviewCount)
-
-            // 2. Check if no transactions at all today
-            val todayTxCount = allTx.count { !it.transaction.isTransfer }
-
-            // 3. Overdue / due-soon lending
-            val openLending = db.lendingDao().getAllRecordsWithRepaymentsSync()
-                .filter { !it.lending.isSettled && it.lending.dueDate != null }
-            val now = System.currentTimeMillis()
-            val overdueCount = openLending.count { it.lending.dueDate!! < todayStart }
-            val dueTodayCount = openLending.count {
-                it.lending.dueDate!! in todayStart..todayEnd
+            val totalToReview = allTx.count {
+                !it.transaction.isTransfer && !it.transaction.isDuplicate &&
+                    (it.transaction.categoryId == null || it.transaction.needsReview)
             }
 
-            // Fire notifications based on priority
-            if (totalToReview > 0) {
-                fireUncategorizedNotification(totalToReview)
-            } else if (todayTxCount == 0) {
-                fireNoTransactionsNotification()
+            // 2. Check if no transactions at all today
+            val todayTxCount = allTx.count { !it.transaction.isTransfer && !it.transaction.isDuplicate }
+
+            // Fire notifications based on priority (only if notification permission is granted)
+            if (canPostNotifications()) {
+                if (totalToReview > 0) {
+                    fireUncategorizedNotification(totalToReview)
+                } else if (todayTxCount == 0) {
+                    fireNoTransactionsNotification()
+                }
             }
 
             // Lending dues are handled by LendingReminderWorker, so we skip here
@@ -88,6 +87,17 @@ class DailyReminderWorker(
             )
             Result.retry()
         }
+    }
+
+    private fun canPostNotifications(): Boolean {
+        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(
+                applicationContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        return true
     }
 
     private fun ensureChannel() {

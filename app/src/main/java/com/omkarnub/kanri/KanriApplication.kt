@@ -21,16 +21,23 @@ class KanriApplication : Application() {
         super.onCreate()
         CrashLogger.install(this)
         applicationScope.launch {
-            DailyReminderScheduler.init(this@KanriApplication)
-            ExportScheduler.init(this@KanriApplication)
-            LendingReminderScheduler.init(this@KanriApplication)
-            com.omkarnub.kanri.util.CurrencyPreferences.getInstance(this@KanriApplication)
-            com.omkarnub.kanri.widget.MidnightWidgetResetWorker.schedule(this@KanriApplication)
-            com.omkarnub.kanri.widget.providers.SkyWidgetProvider.schedulePeriodicRefresh(this@KanriApplication)
-            com.omkarnub.kanri.ui.notification.NotificationListenerWatchdogWorker.schedule(this@KanriApplication)
-            AppUpdateManager.createNotificationChannel(this@KanriApplication)
-            AppUpdateWorker.schedule(this@KanriApplication)
-            com.omkarnub.kanri.util.AppShortcutManager.publishShortcuts(this@KanriApplication)
+            val steps: List<Pair<String, () -> Unit>> = listOf(
+                "DailyReminderScheduler" to { DailyReminderScheduler.init(this@KanriApplication) },
+                "ExportScheduler" to { ExportScheduler.init(this@KanriApplication) },
+                "LendingReminderScheduler" to { LendingReminderScheduler.init(this@KanriApplication) },
+                "CurrencyPreferences" to { com.omkarnub.kanri.util.CurrencyPreferences.getInstance(this@KanriApplication) },
+                "MidnightWidgetResetWorker" to { com.omkarnub.kanri.widget.MidnightWidgetResetWorker.schedule(this@KanriApplication) },
+                "SkyWidgetProvider" to { com.omkarnub.kanri.widget.providers.SkyWidgetProvider.schedulePeriodicRefresh(this@KanriApplication) },
+                "NotificationListenerWatchdogWorker" to { com.omkarnub.kanri.ui.notification.NotificationListenerWatchdogWorker.schedule(this@KanriApplication) },
+                "AppUpdateChannel" to { AppUpdateManager.createNotificationChannel(this@KanriApplication) },
+                "AppUpdateWorker" to { AppUpdateWorker.schedule(this@KanriApplication) },
+                "AppShortcutManager" to { com.omkarnub.kanri.util.AppShortcutManager.publishShortcuts(this@KanriApplication) }
+            )
+            for ((name, step) in steps) {
+                runCatching(step).onFailure { err ->
+                    CrashLogger.logHandledException(this@KanriApplication, "KanriApplication.$name", err)
+                }
+            }
         }
     }
 }

@@ -15,6 +15,8 @@ object DatabaseKeyManager {
     private const val PREFS_FILE = "kanri_secure_db_prefs"
     private const val KEY_DB_PASSPHRASE = "kanri_db_passphrase"
 
+    // Synchronous commit prevents key loss & DB wipe if process is killed right after background DB creation.
+    @android.annotation.SuppressLint("ApplySharedPref")
     @Synchronized
     fun getOrCreatePassphrase(context: Context): ByteArray {
         val prefs = getEncryptedPrefs(context)
@@ -27,7 +29,7 @@ object DatabaseKeyManager {
         SecureRandom().nextBytes(randomBytes)
         val newHex = bytesToHex(randomBytes)
 
-        prefs.edit().putString(KEY_DB_PASSPHRASE, newHex).apply()
+        prefs.edit().putString(KEY_DB_PASSPHRASE, newHex).commit()
         return randomBytes
     }
 
@@ -61,10 +63,14 @@ object DatabaseKeyManager {
         bytes.joinToString("") { "%02x".format(it) }
 
     fun hexToBytes(hex: String): ByteArray {
+        require(hex.length % 2 == 0) { "Invalid hex string length: ${hex.length}" }
         val len = hex.length
         val data = ByteArray(len / 2)
         for (i in 0 until len step 2) {
-            data[i / 2] = ((Character.digit(hex[i], 16) shl 4) + Character.digit(hex[i + 1], 16)).toByte()
+            val hi = Character.digit(hex[i], 16)
+            val lo = Character.digit(hex[i + 1], 16)
+            require(hi >= 0 && lo >= 0) { "Invalid hex character at index $i" }
+            data[i / 2] = ((hi shl 4) + lo).toByte()
         }
         return data
     }

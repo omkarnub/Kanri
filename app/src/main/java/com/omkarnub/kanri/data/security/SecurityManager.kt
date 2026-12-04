@@ -1,9 +1,10 @@
-﻿package com.omkarnub.kanri.data.security
+package com.omkarnub.kanri.data.security
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +15,9 @@ object SecurityManager {
     val isAppLocked: StateFlow<Boolean> = _isAppLocked.asStateFlow()
 
     private var prefs: SecurityPreferences? = null
+    @Volatile
     private var isUnlockedInCurrentSession: Boolean = false
+    @Volatile
     private var isReceiverRegistered: Boolean = false
 
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -42,7 +45,7 @@ object SecurityManager {
 
         if (!isReceiverRegistered) {
             val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
-            appContext.registerReceiver(screenOffReceiver, filter)
+            ContextCompat.registerReceiver(appContext, screenOffReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             isReceiverRegistered = true
         }
     }
@@ -53,6 +56,7 @@ object SecurityManager {
         }
     }
 
+    @Volatile
     var isTemporarilyExempt: Boolean = false
 
     fun onAppForegrounded() {

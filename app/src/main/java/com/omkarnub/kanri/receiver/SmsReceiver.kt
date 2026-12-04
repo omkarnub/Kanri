@@ -18,7 +18,10 @@ import com.omkarnub.kanri.util.DevCaptureLogger
 import com.omkarnub.kanri.widget.KanriWidgetsUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * Manifest-registered BroadcastReceiver for SMS alerts (Primary transaction capture pipeline).
@@ -54,28 +57,32 @@ class SmsReceiver : BroadcastReceiver() {
                 return
             }
 
-            // 1. Reassemble multi-part SMS messages into a single complete string
-            val sender = messages[0].originatingAddress ?: ""
-            val fullBody = messages.joinToString("") { it.messageBody ?: "" }
-            val carrierTimestamp = messages[0].timestampMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
-
-            if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                if (BuildConfig.DEBUG) Log.d(TAG, "SMS broadcast received (length=${fullBody.length})")
+            // 1. Reassemble multi-part SMS messages grouped by originating sender
+            val grouped = linkedMapOf<String, MutableList<android.telephony.SmsMessage>>()
+            for (msg in messages) {
+                val key = msg.originatingAddress ?: ""
+                grouped.getOrPut(key) { mutableListOf() }.add(msg)
             }
-
-            // 2. High-precision regex parse for amount, type, counterparty, bank, account, refNo, timestamp
-            val parsed = SmsParser.parse(
-                body = fullBody,
-                sender = sender,
-                timestamp = carrierTimestamp
-            )
-
-            if (parsed == null) {
-                if (com.omkarnub.kanri.BuildConfig.DEBUG) {
+            val parsedEntries = grouped.mapNotNull { (senderAddr, parts) ->
+                val body = parts.joinToString("") { it.messageBody ?: "" }
+                val ts = parts.firstOrNull()?.timestampMillis?.takeIf { it > 0 } ?: System.currentTimeMillis()
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "SMS broadcast received (length=${body.length})")
+                }
+                SmsParser.parse(body = body, sender = senderAddr, timestamp = ts)
+            }
+            if (parsedEntries.isEmpty()) {
+                if (BuildConfig.DEBUG) {
                     Log.d(TAG, "SMS not recognized as financial transaction or ignored (OTP/promo/request).")
                 }
                 return
             }
+            val parsed = parsedEntries.first()
+            val fullBody = parsed.rawText
+            val sender = parsed.sender
+            val carrierTimestamp = parsed.timestamp
+
+
 
             if (com.omkarnub.kanri.BuildConfig.DEBUG) {
                 Log.i(
@@ -87,8 +94,10 @@ class SmsReceiver : BroadcastReceiver() {
             }
 
             val pendingResult = goAsync()
-            CoroutineScope(Dispatchers.IO).launch {
+            val appContext = context.applicationContext
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
+                    withTimeout(8_500L) {
                     val db = KanriDatabase.getDatabase(context)
                     val atmMode = com.omkarnub.kanri.data.wallet.WalletPreferences.getInstance(context).atmWithdrawalMode
                     val result = NotificationDeduplicationHelper.processIncomingTransaction(
@@ -154,7 +163,12 @@ class SmsReceiver : BroadcastReceiver() {
                                         sourceType = entity.sourceType
                                     )
                                 }
-                                KanriWidgetsUpdater.updateAllWidgets(context)
+                                if (isDebit) {
+                                    runCatching {
+                                        com.omkarnub.kanri.data.budget.BudgetAlertManager.evaluateAndNotify(appContext, db)
+                                    }
+                                }
+                                KanriWidgetsUpdater.updateAllWidgets(appContext)
                             } catch (popupEx: Exception) {
                                 Log.e(TAG, "Error launching instant popup/notification", popupEx)
                                 CrashLogger.logHandledException(context, "SmsReceiver.popup", popupEx)
@@ -181,9 +195,12 @@ class SmsReceiver : BroadcastReceiver() {
                             }
                         }
                     }
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
                 } catch (e: Exception) {
                     Log.e(TAG, "Error saving SMS transaction to database", e)
-                    CrashLogger.logHandledException(context, "SmsReceiver.save", e)
+                    CrashLogger.logHandledException(appContext, "SmsReceiver.save", e)
                 } finally {
                     pendingResult.finish()
                 }

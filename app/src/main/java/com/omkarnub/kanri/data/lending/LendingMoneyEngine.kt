@@ -1,8 +1,8 @@
-﻿package com.omkarnub.kanri.data.lending
+package com.omkarnub.kanri.data.lending
 
 import com.omkarnub.kanri.data.db.LendingEntity
 import com.omkarnub.kanri.data.db.LendingRepaymentEntity
-import kotlin.math.abs
+import com.omkarnub.kanri.util.MoneyMath
 import kotlin.math.min
 
 object LendingMoneyEngine {
@@ -11,13 +11,13 @@ object LendingMoneyEngine {
         entity.originalAmount ?: entity.amount
 
     fun outstanding(entity: LendingEntity): Double =
-        if (entity.isSettled) 0.0 else entity.amount
+        if (entity.isSettled) 0.0 else MoneyMath.roundTo2Decimals(entity.amount)
 
     fun canEditAmountOrType(repayments: List<LendingRepaymentEntity>): Boolean =
         repayments.isEmpty()
 
     /**
-     * Executes repay(r).
+     * Executes repay(r) using exact integer-paise arithmetic.
      * Requires 0 < r <= outstanding.
      * If original_amount is null, sets it to current amount.
      * If r < amount: inserts repayment row, amount -= r.
@@ -29,22 +29,24 @@ object LendingMoneyEngine {
         paidAt: Long = System.currentTimeMillis(),
         note: String? = null
     ): Pair<LendingEntity, LendingRepaymentEntity> {
-        require(repaymentAmount > 0.0) { "Repayment amount must be greater than zero ($repaymentAmount)" }
-        val currentOutstanding = outstanding(entity)
-        require(!entity.isSettled && currentOutstanding > 0.0) { "Cannot repay an already settled entry" }
-        require(repaymentAmount <= currentOutstanding + 0.0001) {
-            "Repayment amount ($repaymentAmount) cannot exceed outstanding balance ($currentOutstanding)"
+        val repayPaise = MoneyMath.toPaise(repaymentAmount)
+        require(repayPaise > 0L) { "Repayment amount must be greater than zero ($repaymentAmount)" }
+        val outstandingPaise = MoneyMath.toPaise(outstanding(entity))
+        require(!entity.isSettled && outstandingPaise > 0L) { "Cannot repay an already settled entry" }
+        require(repayPaise <= outstandingPaise) {
+            "Repayment amount ($repaymentAmount) cannot exceed outstanding balance (${MoneyMath.fromPaise(outstandingPaise)})"
         }
 
         val original = entity.originalAmount ?: entity.amount
+        val cleanRepayment = MoneyMath.fromPaise(repayPaise)
         val repayment = LendingRepaymentEntity(
             lendingId = entity.id,
-            amount = repaymentAmount,
+            amount = cleanRepayment,
             paidAt = paidAt,
             note = note
         )
 
-        val isExact = abs(repaymentAmount - currentOutstanding) < 0.0001 || repaymentAmount >= currentOutstanding
+        val isExact = repayPaise >= outstandingPaise
         val updated = if (isExact) {
             entity.copy(
                 originalAmount = original,
@@ -52,9 +54,10 @@ object LendingMoneyEngine {
                 isSettled = true
             )
         } else {
+            val remainingPaise = (outstandingPaise - repayPaise).coerceAtLeast(0L)
             entity.copy(
                 originalAmount = original,
-                amount = (entity.amount - repaymentAmount).coerceAtLeast(0.0),
+                amount = MoneyMath.fromPaise(remainingPaise),
                 isSettled = false
             )
         }
@@ -74,7 +77,7 @@ object LendingMoneyEngine {
     }
 
     /**
-     * Executes undoLastRepayment(entry, repayments).
+     * Executes undoLastRepayment(entry, repayments) using exact integer-paise arithmetic.
      * Works on the latest repayment only.
      * If entry is settled: is_settled = 0, amount unchanged.
      * Otherwise: amount += r.
@@ -94,7 +97,7 @@ object LendingMoneyEngine {
             )
         } else {
             entity.copy(
-                amount = entity.amount + latest.amount
+                amount = MoneyMath.add(entity.amount, latest.amount)
             )
         }
         return Pair(updated, latest)
@@ -122,21 +125,24 @@ object LendingMoneyEngine {
         paidAt: Long = System.currentTimeMillis(),
         note: String? = null
     ): List<Pair<LendingEntity, LendingRepaymentEntity>> {
-        require(repaymentAmount > 0.0) { "Repayment amount must be positive" }
+        val repayPaise = MoneyMath.toPaise(repaymentAmount)
+        require(repayPaise > 0L) { "Repayment amount must be positive" }
         val sorted = openEntries.sortedWith(compareBy<LendingEntity> { it.date }.thenBy { it.id })
-        val totalOutstanding = sorted.sumOf { outstanding(it) }
-        val toAllocate = min(repaymentAmount, totalOutstanding)
-        var remaining = toAllocate
+        var totalOutstandingPaise = 0L
+        for (entry in sorted) {
+            totalOutstandingPaise += MoneyMath.toPaise(outstanding(entry))
+        }
+        var remainingPaise = min(repayPaise, totalOutstandingPaise)
         val results = mutableListOf<Pair<LendingEntity, LendingRepaymentEntity>>()
 
         for (entry in sorted) {
-            if (remaining <= 0.0001) break
-            val out = outstanding(entry)
-            if (out <= 0.0) continue
-            val chunk = min(remaining, out)
-            val result = applyRepayment(entry, chunk, paidAt, note)
+            if (remainingPaise <= 0L) break
+            val outPaise = MoneyMath.toPaise(outstanding(entry))
+            if (outPaise <= 0L) continue
+            val chunkPaise = min(remainingPaise, outPaise)
+            val result = applyRepayment(entry, MoneyMath.fromPaise(chunkPaise), paidAt, note)
             results.add(result)
-            remaining -= chunk
+            remainingPaise -= chunkPaise
         }
         return results
     }

@@ -100,13 +100,13 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE type = :type AND ABS(amount - :amount) < 0.01 AND timestamp >= :minTimestamp AND timestamp <= :maxTimestamp LIMIT 1")
     suspend fun findRecentMatching(type: String, amount: Double, minTimestamp: Long, maxTimestamp: Long): TransactionEntity?
 
-    @Query("UPDATE transactions SET counterparty = :counterparty, display_name = :displayName WHERE id = :id AND (counterparty IS NULL OR counterparty = '' OR counterparty = 'UPI')")
+    @Query("UPDATE transactions SET counterparty = :counterparty, display_name = :displayName WHERE id = :id AND (counterparty IS NULL OR TRIM(counterparty) = '' OR LOWER(TRIM(counterparty)) IN ('upi', 'upi payment', 'bank transfer', 'expense', 'income', 'unknown', 'payment', 'upi credit'))")
     suspend fun enrichCounterpartyIfEmpty(id: Long, counterparty: String, displayName: String)
 
     @Query("UPDATE transactions SET ref_no = :refNo WHERE id = :id AND (ref_no IS NULL OR ref_no = '')")
     suspend fun enrichRefNoIfEmpty(id: Long, refNo: String)
 
-    @Query("UPDATE transactions SET bank = :bank WHERE id = :id AND (bank IS NULL OR bank = '' OR bank = 'Google Pay' OR bank = 'Paytm' OR bank = 'PhonePe' OR bank = 'FamPay' OR bank = 'BHIM UPI' OR bank = 'Amazon Pay' OR bank = 'Payment')")
+    @Query("UPDATE transactions SET bank = :bank WHERE id = :id AND (bank IS NULL OR TRIM(bank) = '' OR LOWER(TRIM(bank)) IN ('google pay', 'paytm', 'phonepe', 'fampay', 'bhim upi', 'amazon pay', 'payment'))")
     suspend fun enrichBankIfGeneric(id: Long, bank: String)
 
     @Query("UPDATE transactions SET raw_sms = :rawSms WHERE id = :id AND (raw_sms IS NULL OR (raw_sms NOT LIKE '%debited%' AND raw_sms NOT LIKE '%credited%' AND raw_sms NOT LIKE '%A/c%' AND raw_sms NOT LIKE '%withdrawn%' AND raw_sms NOT LIKE '%spent%'))")

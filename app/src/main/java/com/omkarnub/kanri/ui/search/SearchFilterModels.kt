@@ -196,6 +196,7 @@ object SearchFilterUtils {
         if (tx.refNo?.lowercase()?.contains(cleanQuery) == true) return true
         if (tx.displayName?.lowercase()?.contains(cleanQuery) == true) return true
         if (tx.sourceType.lowercase().contains(cleanQuery)) return true
+        if (tx.notes?.lowercase()?.contains(cleanQuery) == true) return true
         if (cat?.name?.lowercase()?.contains(cleanQuery) == true) return true
 
         return false

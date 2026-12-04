@@ -8,7 +8,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import com.omkarnub.kanri.util.MoneyMath
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -37,11 +40,14 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _filterState = MutableStateFlow(SearchFilterState())
 
+    @OptIn(FlowPreview::class)
+    private val debouncedFilters = _filterState.debounce { state -> if (state.query.isBlank()) 0L else 150L }
+
     // Flow combining filters with database
     val uiState: StateFlow<SearchUiState> = combine(
         transactionDao.getTransactionsWithCategory(),
         categoryDao.getAllCategories(),
-        _filterState
+        debouncedFilters
     ) { txList, categories, filters ->
         val (startTime, endTime) = SearchFilterUtils.getDateRangeBounds(
             preset = filters.datePreset,
@@ -74,18 +80,22 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             SortOption.AMOUNT_ASC -> filtered.sortedBy { it.transaction.amount }
         }
 
-        var spent = 0.0
-        var received = 0.0
-        var transfers = 0.0
+        var spentPaise = 0L
+        var receivedPaise = 0L
+        var transfersPaise = 0L
         for (item in sorted) {
+            val amtPaise = MoneyMath.toPaise(item.transaction.amount)
             if (item.transaction.isTransfer) {
-                transfers += item.transaction.amount
+                transfersPaise += amtPaise
             } else if (item.transaction.type.equals("DEBIT", ignoreCase = true)) {
-                spent += item.transaction.amount
+                spentPaise += amtPaise
             } else if (item.transaction.type.equals("CREDIT", ignoreCase = true)) {
-                received += item.transaction.amount
+                receivedPaise += amtPaise
             }
         }
+        val spent = MoneyMath.fromPaise(spentPaise)
+        val received = MoneyMath.fromPaise(receivedPaise)
+        val transfers = MoneyMath.fromPaise(transfersPaise)
 
         SearchUiState(
             query = filters.query,
@@ -105,7 +115,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             totalSpent = spent,
             totalReceived = received,
             totalTransfers = transfers,
-            netAmount = received - spent,
+            netAmount = MoneyMath.fromPaise(receivedPaise - spentPaise),
             isLoading = false
         )
     }.flowOn(Dispatchers.Default).stateIn(
@@ -207,6 +217,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             transactionDao.updateCategoryAndNotes(transactionId, categoryId, note)
             com.omkarnub.kanri.data.lending.LendingTransactionSyncHelper.onTransactionCategoryChanged(transactionId, categoryId, db, getApplication())
+            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
         }
     }
 }

@@ -1,9 +1,7 @@
 package com.omkarnub.kanri.data.wallet
 
 import com.omkarnub.kanri.data.db.WalletBalanceEntity
-import kotlin.math.abs
-import kotlin.math.round
-
+import com.omkarnub.kanri.util.MoneyMath
 import java.util.Calendar
 
 object WalletBalanceCalculator {
@@ -21,10 +19,8 @@ object WalletBalanceCalculator {
     }
 
     /**
-     * Computes the net cash flow for a specific wallet ("CASH" or "ONLINE") on the current day:
-     * credits - debits + transfers_in - transfers_out
-     *
-     * Only non-duplicate transactions at or after max(openingTimestamp, startOfToday) are counted.
+     * Computes the net cash flow for a specific wallet ("CASH" or "ONLINE") on the current day
+     * in exact integer paise: credits - debits + transfers_in - transfers_out.
      */
     fun todayNet(
         wallet: String,
@@ -32,7 +28,7 @@ object WalletBalanceCalculator {
         startOfToday: Long,
         transactions: List<WalletTxnRow>
     ): Double {
-        var delta = 0.0
+        var deltaPaise = 0L
         val targetWallet = wallet.uppercase().trim()
 
         for (tx in transactions) {
@@ -41,51 +37,42 @@ object WalletBalanceCalculator {
 
             val txWallet = tx.wallet.uppercase().trim()
             val transferTo = tx.transferToWallet?.uppercase()?.trim()
+            val amountPaise = MoneyMath.toPaise(tx.amount)
 
             if (transferTo != null) {
-                // Transfer row
                 if (txWallet == targetWallet) {
-                    delta -= tx.amount // Outflow from source wallet
+                    deltaPaise -= amountPaise
                 }
                 if (transferTo == targetWallet) {
-                    delta += tx.amount // Inflow to destination wallet
+                    deltaPaise += amountPaise
                 }
             } else {
-                // Standard income or expense
                 if (txWallet == targetWallet) {
                     if (tx.type.equals("CREDIT", ignoreCase = true)) {
-                        delta += tx.amount
+                        deltaPaise += amountPaise
                     } else if (tx.type.equals("DEBIT", ignoreCase = true)) {
-                        delta -= tx.amount
+                        deltaPaise -= amountPaise
                     }
                 }
             }
         }
 
-        return roundTo2Decimals(delta)
+        return MoneyMath.fromPaise(deltaPaise)
     }
 
     /**
      * Rounds amount to 2 decimal places (paise) and ensures -0.00 is never returned.
      */
-    fun roundTo2Decimals(amount: Double): Double {
-        if (amount.isNaN() || amount.isInfinite()) return 0.0
-        val rounded = round(amount * 100.0) / 100.0
-        return if (abs(rounded) < 0.0001) 0.0 else rounded
-    }
+    fun roundTo2Decimals(amount: Double): Double = MoneyMath.roundTo2Decimals(amount)
 
     /**
      * Checks if a balance is strictly below zero.
      */
-    fun isBelowZero(amount: Double): Boolean {
-        return roundTo2Decimals(amount) < -0.005
-    }
+    fun isBelowZero(amount: Double): Boolean = MoneyMath.toPaise(amount) < 0L
 
     /**
-     * Computes the balance for a specific wallet ("CASH" or "ONLINE") derived from:
-     * opening_amount + credits - debits + transfers_in - transfers_out
-     *
-     * Only non-duplicate transactions at or after openingTimestamp are counted.
+     * Computes the balance for a specific wallet ("CASH" or "ONLINE") in exact integer paise:
+     * opening_amount + credits - debits + transfers_in - transfers_out.
      */
     fun balance(
         wallet: String,
@@ -93,7 +80,7 @@ object WalletBalanceCalculator {
         openingTimestamp: Long,
         transactions: List<WalletTxnRow>
     ): Double {
-        var delta = 0.0
+        var deltaPaise = 0L
         val targetWallet = wallet.uppercase().trim()
 
         for (tx in transactions) {
@@ -102,28 +89,27 @@ object WalletBalanceCalculator {
 
             val txWallet = tx.wallet.uppercase().trim()
             val transferTo = tx.transferToWallet?.uppercase()?.trim()
+            val amountPaise = MoneyMath.toPaise(tx.amount)
 
             if (transferTo != null) {
-                // Transfer row
                 if (txWallet == targetWallet) {
-                    delta -= tx.amount // Outflow from source wallet
+                    deltaPaise -= amountPaise
                 }
                 if (transferTo == targetWallet) {
-                    delta += tx.amount // Inflow to destination wallet
+                    deltaPaise += amountPaise
                 }
             } else {
-                // Standard income or expense
                 if (txWallet == targetWallet) {
                     if (tx.type.equals("CREDIT", ignoreCase = true)) {
-                        delta += tx.amount
+                        deltaPaise += amountPaise
                     } else if (tx.type.equals("DEBIT", ignoreCase = true)) {
-                        delta -= tx.amount
+                        deltaPaise -= amountPaise
                     }
                 }
             }
         }
 
-        return roundTo2Decimals(openingAmount + delta)
+        return MoneyMath.fromPaise(MoneyMath.toPaise(openingAmount) + deltaPaise)
     }
 
     /**
@@ -165,7 +151,7 @@ object WalletBalanceCalculator {
             0.0
         }
 
-        val total = roundTo2Decimals(cashBalance + onlineBalance)
+        val total = MoneyMath.add(cashBalance, onlineBalance)
         return WalletBalances(
             cash = cashBalance,
             online = onlineBalance,
@@ -210,7 +196,7 @@ object WalletBalanceCalculator {
         currentBalance: Double,
         currentOpeningAmount: Double
     ): Double {
-        val adjustment = desiredBalance - currentBalance
-        return roundTo2Decimals(currentOpeningAmount + adjustment)
+        val adjustmentPaise = MoneyMath.toPaise(desiredBalance) - MoneyMath.toPaise(currentBalance)
+        return MoneyMath.fromPaise(MoneyMath.toPaise(currentOpeningAmount) + adjustmentPaise)
     }
 }

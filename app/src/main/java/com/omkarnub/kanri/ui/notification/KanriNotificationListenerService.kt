@@ -23,6 +23,7 @@ import com.omkarnub.kanri.widget.KanriWidgetsUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
@@ -126,7 +127,7 @@ class KanriNotificationListenerService : NotificationListenerService() {
             if (BuildConfig.DEBUG) Log.d(TAG, "Intercepted payment notification from $packageName")
         }
 
-        serviceScope.launch(Dispatchers.Default) {
+        serviceScope.launch(Dispatchers.IO) {
             try {
                 // Verify package exists and is genuine installed application
                 val isVerified = try {
@@ -139,7 +140,7 @@ class KanriNotificationListenerService : NotificationListenerService() {
                 val parsedRaw = NotificationParser.parse(
                     packageName = packageName,
                     title = title,
-                    text = bigText ?: text,
+                    text = bigText?.takeIf { it.isNotBlank() } ?: text,
                     subText = subText,
                     timestamp = sbn.postTime
                 )
@@ -257,6 +258,8 @@ class KanriNotificationListenerService : NotificationListenerService() {
                         }
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing incoming notification transaction", e)
                 CrashLogger.logHandledException(applicationContext, "NotificationListener.process", e)

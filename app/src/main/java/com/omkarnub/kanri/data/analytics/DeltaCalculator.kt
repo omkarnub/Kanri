@@ -2,6 +2,7 @@ package com.omkarnub.kanri.data.analytics
 
 import androidx.compose.runtime.Immutable
 import com.omkarnub.kanri.data.db.TransactionEntity
+import com.omkarnub.kanri.util.MoneyMath
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -108,24 +109,31 @@ object DeltaCalculator {
             // Past month: full month vs full month
             endPrevCal = (startPrevCal.clone() as Calendar).apply {
                 add(Calendar.MONTH, 1)
+                add(Calendar.MILLISECOND, -1)
             }
             prevComparisonDesc = prevMonthName
         }
 
-        val curExpenses = expenseTransactions.filter {
-            it.timestamp >= startMCal.timeInMillis && it.timestamp < endMCal.timeInMillis
-        }.sumOf { it.amount }
-
-        val prevExpenses = expenseTransactions.filter {
-            it.timestamp >= startPrevCal.timeInMillis && it.timestamp <= endPrevCal.timeInMillis
-        }.sumOf { it.amount }
+        var curPaise = 0L
+        var prevPaise = 0L
+        val startM = startMCal.timeInMillis
+        val endM = endMCal.timeInMillis
+        val startPrev = startPrevCal.timeInMillis
+        val endPrev = endPrevCal.timeInMillis
+        for (tx in expenseTransactions) {
+            val paise = MoneyMath.toPaise(tx.amount)
+            if (tx.timestamp in startM until endM) curPaise += paise
+            if (tx.timestamp in startPrev..endPrev) prevPaise += paise
+        }
+        val curExpenses = MoneyMath.fromPaise(curPaise)
+        val prevExpenses = MoneyMath.fromPaise(prevPaise)
 
         // Guard divide-by-zero
-        if (prevExpenses <= 0.0) {
+        if (prevPaise <= 0L) {
             return Delta.NoData
         }
 
-        val diff = curExpenses - prevExpenses
+        val diff = MoneyMath.fromPaise(curPaise - prevPaise)
         val rawPercent = (diff / prevExpenses) * 100.0
         val percent = abs(rawPercent).roundToInt()
 

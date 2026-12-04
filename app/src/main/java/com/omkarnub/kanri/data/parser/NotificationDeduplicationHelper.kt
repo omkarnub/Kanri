@@ -3,6 +3,8 @@ package com.omkarnub.kanri.data.parser
 import com.omkarnub.kanri.data.db.CategoryDao
 import com.omkarnub.kanri.data.db.TransactionDao
 import com.omkarnub.kanri.data.db.TransactionEntity
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed class DeduplicationResult {
     data class Inserted(val id: Long, val entity: TransactionEntity) : DeduplicationResult()
@@ -27,20 +29,23 @@ object NotificationDeduplicationHelper {
 
     const val DEDUPE_WINDOW_MS = 5 * 60 * 1000L // 5 minutes sliding window
 
+    // Serializes concurrent SMS and NotificationListener ingestion to prevent duplicate inserts
+    private val ingestionMutex = Mutex()
+
     suspend fun processIncomingTransaction(
         dao: TransactionDao,
         categoryDao: CategoryDao,
         parsed: ParsedTransaction,
         atmMode: com.omkarnub.kanri.data.wallet.AtmWithdrawalMode = com.omkarnub.kanri.data.wallet.AtmWithdrawalMode.SPENDING
-    ): DeduplicationResult {
+    ): DeduplicationResult = ingestionMutex.withLock {
         // 1. Check exact ref_no if present
         if (!parsed.refNo.isNullOrBlank()) {
             val existingByRef = dao.findByRefNo(parsed.refNo)
             if (existingByRef != null) {
                 var enriched = false
-                if (shouldEnrich(existingByRef.counterparty, parsed.counterparty)) {
-                    val enrichedName = parsed.counterparty!!
-                    dao.enrichCounterpartyIfEmpty(existingByRef.id, enrichedName, enrichedName)
+                val incomingParty = parsed.counterparty
+                if (incomingParty != null && shouldEnrich(existingByRef.counterparty, incomingParty)) {
+                    dao.enrichCounterpartyIfEmpty(existingByRef.id, incomingParty, incomingParty)
                     enriched = true
                 }
                 if (!parsed.bank.isNullOrBlank() && (existingByRef.bank == null || isPaymentAppBank(existingByRef.bank))) {
@@ -52,9 +57,9 @@ object NotificationDeduplicationHelper {
                     enriched = true
                 }
                 if (enriched) {
-                    return DeduplicationResult.Enriched(existingByRef.id, parsed.counterparty ?: existingByRef.counterparty ?: "")
+                    return@withLock DeduplicationResult.Enriched(existingByRef.id, parsed.counterparty ?: existingByRef.counterparty ?: "")
                 }
-                return DeduplicationResult.SkippedDuplicate(existingByRef.id)
+                return@withLock DeduplicationResult.SkippedDuplicate(existingByRef.id)
             }
         }
 
@@ -73,18 +78,20 @@ object NotificationDeduplicationHelper {
                 !existingMatch.refNo.isNullOrBlank() &&
                 parsed.refNo != existingMatch.refNo
 
+        val incomingCp = parsed.counterparty?.trim()
+        val existingCp = existingMatch?.counterparty?.trim()
         val hasDistinctMerchants = existingMatch != null &&
-                !parsed.counterparty.isNullOrBlank() &&
-                !existingMatch.counterparty.isNullOrBlank() &&
-                !isGenericMerchant(parsed.counterparty) &&
-                !isGenericMerchant(existingMatch.counterparty) &&
-                !parsed.counterparty!!.trim().equals(existingMatch.counterparty!!.trim(), ignoreCase = true)
+                !incomingCp.isNullOrBlank() &&
+                !existingCp.isNullOrBlank() &&
+                !isGenericMerchant(incomingCp) &&
+                !isGenericMerchant(existingCp) &&
+                !incomingCp.equals(existingCp, ignoreCase = true)
 
         if (existingMatch != null && !hasDifferentRefNo && !hasDistinctMerchants) {
             var enriched = false
-            if (shouldEnrich(existingMatch.counterparty, parsed.counterparty)) {
-                val enrichedName = parsed.counterparty!!
-                dao.enrichCounterpartyIfEmpty(existingMatch.id, enrichedName, enrichedName)
+            val incomingParty = parsed.counterparty
+            if (incomingParty != null && shouldEnrich(existingMatch.counterparty, incomingParty)) {
+                dao.enrichCounterpartyIfEmpty(existingMatch.id, incomingParty, incomingParty)
                 enriched = true
             }
             if (!parsed.refNo.isNullOrBlank() && existingMatch.refNo.isNullOrBlank()) {
@@ -100,9 +107,9 @@ object NotificationDeduplicationHelper {
                 enriched = true
             }
             if (enriched) {
-                return DeduplicationResult.Enriched(existingMatch.id, parsed.counterparty ?: existingMatch.counterparty ?: "")
+                return@withLock DeduplicationResult.Enriched(existingMatch.id, parsed.counterparty ?: existingMatch.counterparty ?: "")
             }
-            return DeduplicationResult.SkippedDuplicate(existingMatch.id)
+            return@withLock DeduplicationResult.SkippedDuplicate(existingMatch.id)
         }
 
         val resolvedWallet = com.omkarnub.kanri.data.wallet.WalletResolver.resolve(
@@ -173,7 +180,7 @@ object NotificationDeduplicationHelper {
         )
 
         val insertedId = dao.insert(entity)
-        return DeduplicationResult.Inserted(insertedId, entity)
+        DeduplicationResult.Inserted(insertedId, entity)
     }
 
     private fun shouldEnrich(existingCounterparty: String?, incomingCounterparty: String?): Boolean {

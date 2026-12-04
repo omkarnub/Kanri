@@ -2,10 +2,13 @@ package com.omkarnub.kanri.data.export
 
 import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.util.CurrencyUtils
+import com.omkarnub.kanri.util.MoneyMath
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class ExportSummary(
@@ -17,18 +20,21 @@ data class ExportSummary(
 
 object CsvExporter {
 
+    private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
+    private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US)
+    private val TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+
     fun generateCsv(
         transactions: List<TransactionWithCategory>,
         periodTitle: String
     ): String {
         val sb = StringBuilder()
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+        val zone = ZoneId.systemDefault()
         val amountFormat = DecimalFormat("0.00", DecimalFormatSymbols(Locale.US))
         val currencyCode = CurrencyUtils.getCurrencyCode()
 
         // Metadata Header
-        val generatedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val generatedAt = LocalDateTime.now(zone).format(TIMESTAMP_FORMAT)
         sb.append("# Kanri Financial Statement\n")
         sb.append("# Period: ").append(escapeCsv(periodTitle)).append("\n")
         sb.append("# Generated At: ").append(generatedAt).append("\n")
@@ -37,8 +43,8 @@ object CsvExporter {
         // Column Headers
         sb.append("Date,Time,Type,Amount ($currencyCode),Category,Counterparty,Source,Bank,Reference No,Notes,Wallet,Transfer To Wallet\n")
 
-        var totalDebit = 0.0
-        var totalCredit = 0.0
+        var totalDebitPaise = 0L
+        var totalCreditPaise = 0L
 
         // Rows
         for (item in transactions) {
@@ -49,10 +55,11 @@ object CsvExporter {
                 item.category?.name ?: "Uncategorized"
             }
 
-            val dateStr = dateFormat.format(Date(t.timestamp))
-            val timeStr = timeFormat.format(Date(t.timestamp))
+            val localDateTime = Instant.ofEpochMilli(t.timestamp).atZone(zone).toLocalDateTime()
+            val dateStr = localDateTime.format(DATE_FORMAT)
+            val timeStr = localDateTime.format(TIME_FORMAT)
             val typeStr = if (t.isTransfer) "TRANSFER" else t.type
-            val amountStr = amountFormat.format(t.amount)
+            val amountStr = amountFormat.format(MoneyMath.roundTo2Decimals(t.amount))
             val counterpartyStr = t.counterparty ?: ""
             val sourceStr = t.sourceType
             val bankStr = t.bank ?: ""
@@ -62,10 +69,11 @@ object CsvExporter {
             val transferToStr = t.transferToWallet ?: ""
 
             if (!t.isTransfer && !t.isDuplicate) {
+                val amountPaise = MoneyMath.toPaise(t.amount)
                 if (t.type.equals("DEBIT", ignoreCase = true)) {
-                    totalDebit += t.amount
+                    totalDebitPaise += amountPaise
                 } else if (t.type.equals("CREDIT", ignoreCase = true)) {
-                    totalCredit += t.amount
+                    totalCreditPaise += amountPaise
                 }
             }
 
@@ -84,7 +92,9 @@ object CsvExporter {
         }
 
         // Summary Rows
-        val net = totalCredit - totalDebit
+        val totalDebit = MoneyMath.fromPaise(totalDebitPaise)
+        val totalCredit = MoneyMath.fromPaise(totalCreditPaise)
+        val net = MoneyMath.fromPaise(totalCreditPaise - totalDebitPaise)
         sb.append("#\n")
         sb.append("# SUMMARY\n")
         sb.append("# Total Spent (Debit): $currencyCode ").append(amountFormat.format(totalDebit)).append("\n")
@@ -96,32 +106,30 @@ object CsvExporter {
     }
 
     fun calculateSummary(transactions: List<TransactionWithCategory>): ExportSummary {
-        var debit = 0.0
-        var credit = 0.0
+        var debitPaise = 0L
+        var creditPaise = 0L
         for (item in transactions) {
             if (item.transaction.isTransfer || item.transaction.isDuplicate) continue
+            val amountPaise = MoneyMath.toPaise(item.transaction.amount)
             if (item.transaction.type.equals("DEBIT", ignoreCase = true)) {
-                debit += item.transaction.amount
+                debitPaise += amountPaise
             } else if (item.transaction.type.equals("CREDIT", ignoreCase = true)) {
-                credit += item.transaction.amount
+                creditPaise += amountPaise
             }
         }
         return ExportSummary(
             transactionCount = transactions.size,
-            totalDebit = debit,
-            totalCredit = credit,
-            netAmount = credit - debit
+            totalDebit = MoneyMath.fromPaise(debitPaise),
+            totalCredit = MoneyMath.fromPaise(creditPaise),
+            netAmount = MoneyMath.fromPaise(creditPaise - debitPaise)
         )
     }
 
     /**
-     * RFC 4180 CSV Escaping rule:
-     * If the string contains comma, double quote, or newline, enclose in quotes
-     * and escape internal quotes by doubling them.
+     * RFC 4180 CSV Escaping rule with spreadsheet formula injection mitigation (CWE-1236).
      */
     fun escapeCsv(value: String): String {
         var str = value.trim()
-        // Neutralize formula execution in spreadsheets (CWE-1236)
         if (str.startsWith("=") || str.startsWith("+") || str.startsWith("-") || str.startsWith("@") || str.startsWith("\t") || str.startsWith("\r")) {
             str = "'$str"
         }

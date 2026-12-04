@@ -3,6 +3,7 @@ package com.omkarnub.kanri.data.analytics
 import androidx.compose.runtime.Immutable
 import com.omkarnub.kanri.data.db.TransactionEntity
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.util.Calendar
 import java.util.Locale
 
@@ -219,7 +220,7 @@ object StreakCalculator {
             list.add(
                 DayStreakStatus(
                     dayLabel = label,
-                    dateEpochDay = dayMillis / (24 * 60 * 60 * 1000L),
+                    dateEpochDay = Instant.ofEpochMilli(dayMillis).atZone(nowCalendar.timeZone.toZoneId()).toLocalDate().toEpochDay(),
                     isNoSpend = isNoSpend,
                     isToday = isToday
                 )

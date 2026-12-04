@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import com.omkarnub.kanri.util.MoneyMath
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -161,13 +163,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val txList = txWithCatList.map { it.transaction }
             DeltaCalculator.calculateDelta(year, month, txList)
         }
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = Delta.NoData
     )
 
-    // Feature 3: Midnight rollover flow
+    // Feature 3: Shared midnight rollover flow
+    private val midnightRolloverFlow: Flow<Long> by lazy { createMidnightRolloverFlow() }
+
     private fun createMidnightRolloverFlow(): Flow<Long> = callbackFlow {
         trySend(System.currentTimeMillis())
         val receiver = object : BroadcastReceiver() {
@@ -180,7 +184,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
-        getApplication<Application>().registerReceiver(receiver, filter)
+        ContextCompat.registerReceiver(getApplication(), receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         awaitClose {
             getApplication<Application>().unregisterReceiver(receiver)
         }
@@ -188,7 +192,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     val streakState: StateFlow<StreakState> = combine(
         transactionDao.getTransactionsWithCategory(),
-        createMidnightRolloverFlow()
+        midnightRolloverFlow
     ) { txWithCatList, _ ->
         val txList = txWithCatList.map { it.transaction }
         StreakCalculator.calculateStreak(txList)
@@ -252,31 +256,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val daysLeft = BudgetCalculator.getDaysRemainingInCycle(cycleStartDay)
         val monthName = BudgetCalculator.getCurrentCycleDisplayName(cycleStartDay)
 
-        var spentToday = 0.0
-        var receivedToday = 0.0
-        var spentMonth = 0.0
-        var incomeMonth = 0.0
+        var spentTodayPaise = 0L
+        var receivedTodayPaise = 0L
+        var spentMonthPaise = 0L
+        var incomeMonthPaise = 0L
 
         for (item in txList) {
             val tx = item.transaction
             // Transfers and duplicates do not affect spending or income
             if (tx.isTransfer || tx.isDuplicate) continue
 
+            val amtPaise = MoneyMath.toPaise(tx.amount)
+            val isDebit = tx.type.equals("DEBIT", ignoreCase = true)
+            val isCredit = tx.type.equals("CREDIT", ignoreCase = true)
+
             if (tx.timestamp >= startOfToday) {
-                if (tx.type.equals("DEBIT", ignoreCase = true)) {
-                    spentToday += tx.amount
-                } else if (tx.type.equals("CREDIT", ignoreCase = true)) {
-                    receivedToday += tx.amount
-                }
+                if (isDebit) spentTodayPaise += amtPaise
+                else if (isCredit) receivedTodayPaise += amtPaise
             }
             if (tx.timestamp >= startOfCycle) {
-                if (tx.type.equals("DEBIT", ignoreCase = true)) {
-                    spentMonth += tx.amount
-                } else if (tx.type.equals("CREDIT", ignoreCase = true)) {
-                    incomeMonth += tx.amount
-                }
+                if (isDebit) spentMonthPaise += amtPaise
+                else if (isCredit) incomeMonthPaise += amtPaise
             }
         }
+        val spentToday = MoneyMath.fromPaise(spentTodayPaise)
+        val receivedToday = MoneyMath.fromPaise(receivedTodayPaise)
+        val spentMonth = MoneyMath.fromPaise(spentMonthPaise)
+        val incomeMonth = MoneyMath.fromPaise(incomeMonthPaise)
 
         val defaultBudget = BudgetCalculator.getDefaultMonthlyBudget(activeCurrency)
         val budgetLimit = budgetEntity?.monthlyLimit ?: defaultBudget
@@ -284,15 +290,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val safePerDay = BudgetCalculator.calculateSafeToSpendPerDay(budgetLimit, spentMonth, daysLeft)
         val percentRemaining = BudgetCalculator.calculatePercentRemaining(budgetLimit, spentMonth)
 
-        // Parse unique bank accounts & latest balances
+        // Parse unique bank accounts & latest balances (txList is already ORDER BY timestamp DESC; cap scan to 500 recent rows for 50k+ perf)
         val bankMap = mutableMapOf<String, BankAccountBalance>()
-        val sortedTx = txList.sortedByDescending { it.transaction.timestamp }
-        for (item in sortedTx) {
-            val tx = item.transaction
+        val scanLimit = minOf(txList.size, 500)
+        for (idx in 0 until scanLimit) {
+            val tx = txList[idx].transaction
             val bankName = tx.bank ?: continue
+            if (tx.rawSms.isBlank()) continue
             val accountMask = extractAccountMask(tx.rawSms) ?: "••Acct"
             val key = "$bankName-$accountMask"
-            if (!bankMap.containsKey(key)) {
+            val existing = bankMap[key]
+            if (existing == null) {
                 val balance = extractBalance(tx.rawSms)
                 bankMap[key] = BankAccountBalance(
                     bankName = bankName,
@@ -300,10 +308,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     balance = balance,
                     lastUpdated = tx.timestamp
                 )
-            } else if (bankMap[key]?.balance == null) {
+            } else if (existing.balance == null) {
                 val balance = extractBalance(tx.rawSms)
                 if (balance != null) {
-                    bankMap[key] = bankMap[key]!!.copy(balance = balance)
+                    bankMap[key] = existing.copy(balance = balance)
                 }
             }
         }
@@ -313,16 +321,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // Lending due items for widget (overdue + due within 3 days)
         val threeDaysLater = startOfToday + 3 * 86_400_000L
         val lendingDueItems = allLending
-            .filter { !it.lending.isSettled && it.lending.dueDate != null }
-            .filter { it.lending.dueDate!! < threeDaysLater }
-            .sortedBy { it.lending.dueDate }
-            .map { entry ->
+            .mapNotNull { entry ->
+                val due = entry.lending.dueDate ?: return@mapNotNull null
+                if (entry.lending.isSettled || due >= threeDaysLater) return@mapNotNull null
+                entry to due
+            }
+            .sortedBy { it.second }
+            .map { (entry, due) ->
                 LendingDueItem(
                     personName = entry.lending.personName,
                     amount = entry.outstanding,
                     isLent = entry.lending.type.equals("LENT", ignoreCase = true),
-                    dueDate = entry.lending.dueDate,
-                    isOverdue = entry.lending.dueDate!! < startOfToday
+                    dueDate = due,
+                    isOverdue = due < startOfToday
                 )
             }
 
@@ -449,7 +460,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         uiState,
         greetingDataStore.antiRepetitionState,
         createTimeBucketFlow(),
-        createMidnightRolloverFlow(),
+        midnightRolloverFlow,
         profileDataFlow
     ) { state, antiRep, now, _, profileData ->
         val (currentUserName, currentUserDob) = profileData
@@ -484,11 +495,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         GreetingResolver.resolve(context)
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = GreetingResult(
-            greeting = "Good day, Alex",
+            greeting = "Good day",
             subtitle = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()),
             tone = Tone.Neutral,
             ruleId = 11
@@ -544,8 +555,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             com.omkarnub.kanri.data.lending.LendingTransactionSyncHelper.onTransactionCategoryChanged(transactionId, categoryId, db, getApplication())
 
             // 2. Only bulk-update if explicitly requested AND it's a specific, non-generic merchant
-            if (bulkUpdate && isSpecificMerchant(counterparty)) {
-                val clean = counterparty!!.trim()
+            val trimmedParty = counterparty?.trim()
+            if (bulkUpdate && !trimmedParty.isNullOrBlank() && isSpecificMerchant(trimmedParty)) {
+                val clean = trimmedParty
                 categoryDao.setMapping(CounterpartyCategoryMapEntity(clean, categoryId))
                 transactionDao.updateCategoryForCounterparty(clean, categoryId)
             }
@@ -614,6 +626,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 transferToWallet = resolvedWallet.transferToWallet
             )
             transactionDao.insert(entity)
+            if (entity.type == "DEBIT" && !entity.isTransfer) {
+                runCatching {
+                    com.omkarnub.kanri.data.budget.BudgetAlertManager.evaluateAndNotify(getApplication(), db)
+                }
+            }
             com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
         }
     }
@@ -720,8 +737,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val _recentlyDeletedTransaction = MutableStateFlow<TransactionEntity?>(null)
+    val recentlyDeletedTransaction: StateFlow<TransactionEntity?> = _recentlyDeletedTransaction.asStateFlow()
+
     fun deleteTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
+            _recentlyDeletedTransaction.value = transaction
             transactionDao.delete(transaction)
             com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
         }
@@ -729,9 +750,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteTransactionById(transactionId: Long) {
         viewModelScope.launch {
+            val snapshot = transactionDao.getTransactionById(transactionId)
+            if (snapshot != null) {
+                _recentlyDeletedTransaction.value = snapshot
+            }
             transactionDao.deleteById(transactionId)
             com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
         }
+    }
+
+    fun undoLastDelete() {
+        val toRestore = _recentlyDeletedTransaction.value ?: return
+        _recentlyDeletedTransaction.value = null
+        viewModelScope.launch {
+            transactionDao.insert(toRestore)
+            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
+        }
+    }
+
+    fun clearUndoDelete() {
+        _recentlyDeletedTransaction.value = null
     }
 
     fun clearReviewFlag(transactionId: Long) {

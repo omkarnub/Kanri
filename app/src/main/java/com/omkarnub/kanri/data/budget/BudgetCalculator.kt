@@ -2,10 +2,12 @@ package com.omkarnub.kanri.data.budget
 
 import com.omkarnub.kanri.util.AppCurrency
 import com.omkarnub.kanri.util.CurrencyUtils
-import java.text.SimpleDateFormat
+import com.omkarnub.kanri.util.MoneyMath
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.min
 
 object BudgetCalculator {
 
@@ -17,32 +19,28 @@ object BudgetCalculator {
         get() = getDefaultMonthlyBudget()
 
     fun calculateRemaining(budget: Double, spent: Double): Double {
-        return budget - spent
+        return MoneyMath.subtract(budget, spent)
     }
 
     fun calculateSafeToSpendPerDay(budget: Double, spent: Double, daysRemaining: Int): Double {
         val remaining = calculateRemaining(budget, spent)
         if (remaining <= 0.0) return 0.0
         val safeDays = daysRemaining.coerceAtLeast(1)
-        return remaining / safeDays
+        return MoneyMath.divide(remaining, safeDays)
     }
 
     fun calculatePercentUsed(budget: Double, spent: Double): Float {
-        if (budget <= 0.0) return 1f
+        if (!budget.isFinite() || !spent.isFinite() || budget <= 0.0) return 1f
         return (spent / budget).toFloat().coerceIn(0f, 1f)
     }
 
     fun calculatePercentRemaining(budget: Double, spent: Double): Float {
-        if (budget <= 0.0) return 0f
+        if (!budget.isFinite() || !spent.isFinite() || budget <= 0.0) return 0f
         return ((budget - spent) / budget).toFloat().coerceIn(0f, 1f)
     }
 
     /**
      * Returns the start timestamp (in millis) for the active budget cycle.
-     * If cycleStartDay == 1: 1st of the current calendar month at 00:00:00.000.
-     * If cycleStartDay > 1 (e.g. 25):
-     * - If today's day >= cycleStartDay: started on cycleStartDay of the current month.
-     * - If today's day < cycleStartDay: started on cycleStartDay of the PREVIOUS month.
      */
     fun getStartOfCycleMillis(
         cycleStartDay: Int = 1,
@@ -66,7 +64,6 @@ object BudgetCalculator {
         if (currentDay >= effectiveStartDayCurrent) {
             cal.set(Calendar.DAY_OF_MONTH, effectiveStartDayCurrent)
         } else {
-            // Started in previous month
             cal.add(Calendar.MONTH, -1)
             val maxPrevMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
             val effectiveStartDayPrev = cycleStartDay.coerceIn(1, maxPrevMonth)
@@ -110,25 +107,11 @@ object BudgetCalculator {
             val totalDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
             return (totalDays - currentDay + 1).coerceAtLeast(1)
         }
-        val todayCal = (calendar.clone() as Calendar).apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val endCal = (calendar.clone() as Calendar).apply {
-            timeInMillis = getEndOfCycleMillis(cycleStartDay, calendar)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        var days = 1
-        while (todayCal.before(endCal)) {
-            todayCal.add(Calendar.DAY_OF_MONTH, 1)
-            days++
-        }
-        return days.coerceAtLeast(1)
+        val zone = calendar.timeZone.toZoneId()
+        val today = Instant.ofEpochMilli(calendar.timeInMillis).atZone(zone).toLocalDate()
+        val endDate = Instant.ofEpochMilli(getEndOfCycleMillis(cycleStartDay, calendar)).atZone(zone).toLocalDate()
+        val diff = ChronoUnit.DAYS.between(today, endDate).toInt() + 1
+        return diff.coerceAtLeast(1)
     }
 
     /**
@@ -158,18 +141,15 @@ object BudgetCalculator {
         cycleStartDay: Int = 1,
         calendar: Calendar = Calendar.getInstance()
     ): String {
+        val zone = calendar.timeZone.toZoneId()
         if (cycleStartDay <= 1) {
-            val formatter = SimpleDateFormat("MMMM", Locale.getDefault())
-            return formatter.format(calendar.time)
+            val monthFormatter = DateTimeFormatter.ofPattern("MMMM", Locale.getDefault())
+            return Instant.ofEpochMilli(calendar.timeInMillis).atZone(zone).toLocalDate().format(monthFormatter)
         }
-        val startCal = (calendar.clone() as Calendar).apply {
-            timeInMillis = getStartOfCycleMillis(cycleStartDay, calendar)
-        }
-        val endCal = (calendar.clone() as Calendar).apply {
-            timeInMillis = getEndOfCycleMillis(cycleStartDay, calendar)
-        }
-        val fmt = SimpleDateFormat("d MMM", Locale.getDefault())
-        return "${fmt.format(startCal.time)} – ${fmt.format(endCal.time)}"
+        val startDate = Instant.ofEpochMilli(getStartOfCycleMillis(cycleStartDay, calendar)).atZone(zone).toLocalDate()
+        val endDate = Instant.ofEpochMilli(getEndOfCycleMillis(cycleStartDay, calendar)).atZone(zone).toLocalDate()
+        val fmt = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+        return "${startDate.format(fmt)} – ${endDate.format(fmt)}"
     }
 
     // Backward-compatible delegates

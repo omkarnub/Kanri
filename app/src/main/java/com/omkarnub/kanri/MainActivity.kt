@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -124,22 +125,23 @@ open class MainActivity : FragmentActivity() {
 
         // Request highest supported display refresh rate (e.g. 90Hz/120Hz)
         try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                val maxMode = display?.supportedModes?.maxByOrNull { it.refreshRate }
-                if (maxMode != null) {
-                    val params = window.attributes
-                    params.preferredDisplayModeId = maxMode.modeId
-                    window.attributes = params
-                }
-            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            val activeDisplay = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                display
+            } else {
                 @Suppress("DEPRECATION")
-                val display = windowManager.defaultDisplay
-                val maxMode = display?.supportedModes?.maxByOrNull { it.refreshRate }
-                if (maxMode != null) {
-                    val params = window.attributes
-                    params.preferredDisplayModeId = maxMode.modeId
-                    window.attributes = params
+                windowManager.defaultDisplay
+            }
+            val currentMode = activeDisplay?.mode
+            val maxMode = activeDisplay?.supportedModes
+                ?.filter {
+                    currentMode == null ||
+                        (it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight)
                 }
+                ?.maxByOrNull { it.refreshRate }
+            if (maxMode != null) {
+                val params = window.attributes
+                params.preferredDisplayModeId = maxMode.modeId
+                window.attributes = params
             }
         } catch (_: Exception) {}
 
@@ -172,7 +174,7 @@ open class MainActivity : FragmentActivity() {
                 val hasCompletedOnboarding by onboardingPrefs.hasCompletedFlow.collectAsState()
 
                 var isAppRendered by remember { mutableStateOf(false) }
-                var showSplashScreen by remember { mutableStateOf(hasCompletedOnboarding) }
+                var showSplashScreen by rememberSaveable { mutableStateOf(hasCompletedOnboarding) }
 
                 LaunchedEffect(Unit) {
                     withFrameNanos { }
@@ -268,9 +270,11 @@ open class MainActivity : FragmentActivity() {
         super.onStop()
         resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
         updateInteracting(false)
-        SecurityManager.onAppBackgrounded()
-        val themePrefs = ThemePreferences.getInstance(applicationContext)
-        AppIconManager.syncLauncherComponents(applicationContext, themePrefs.appIconStyle, themePrefs.themeMode)
+        if (!isChangingConfigurations) {
+            SecurityManager.onAppBackgrounded()
+            val themePrefs = ThemePreferences.getInstance(applicationContext)
+            AppIconManager.syncLauncherComponents(applicationContext, themePrefs.appIconStyle, themePrefs.themeMode)
+        }
     }
 
     override fun onDestroy() {

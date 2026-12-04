@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.data.wallet.WalletPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -22,9 +23,7 @@ class BackupRepository(private val context: Context) {
         val walletBalances = db.walletDao().getBalancesSync()
         val recurringPayments = db.recurringPaymentDao().getAllRecurringPaymentsSync()
         val savingsGoals = db.savingsGoalDao().getAllGoalsSync()
-        val savingsGoalContributions = savingsGoals.flatMap { goal ->
-            db.savingsGoalDao().getContributionsForGoalSync(goal.id)
-        }
+        val savingsGoalContributions = db.savingsGoalDao().getAllContributionsSync()
 
         BackupPayload(
             transactions = txs,
@@ -67,6 +66,8 @@ class BackupRepository(private val context: Context) {
                 goalCount = payload.savingsGoals.size
             )
             Result.success(stats)
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -90,8 +91,21 @@ class BackupRepository(private val context: Context) {
         clearExisting: Boolean = false
     ): Result<BackupStats> = withContext(Dispatchers.IO) {
         try {
+            val maxBackupBytes = 50 * 1024 * 1024 // 50 MB safety cap against OOM
             val bytes = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                inputStream.readBytes()
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val read = inputStream.read(buf)
+                    if (read == -1) break
+                    total += read
+                    if (total > maxBackupBytes) {
+                        return@withContext Result.failure(Exception("Backup file exceeds maximum supported size (50 MB)."))
+                    }
+                    out.write(buf, 0, read)
+                }
+                out.toByteArray()
             } ?: return@withContext Result.failure(Exception("Could not open source file"))
 
             val jsonString = if (BackupCryptoHelper.isEncryptedBackup(bytes)) {
@@ -108,6 +122,8 @@ class BackupRepository(private val context: Context) {
             }
 
             restoreBackupFromJson(jsonString, clearExisting)
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -135,19 +151,27 @@ class BackupRepository(private val context: Context) {
                     db.categoryDao().insertCategories(payload.categories)
                 }
                 if (payload.transactions.isNotEmpty()) {
-                    db.transactionDao().insertAll(payload.transactions)
+                    payload.transactions.chunked(500).forEach { chunk ->
+                        db.transactionDao().insertAll(chunk)
+                    }
                 }
                 if (payload.budgets.isNotEmpty()) {
                     db.budgetDao().insertAllBudgets(payload.budgets)
                 }
+                val validLendingIds = payload.lendingRecords.map { it.id }.toSet()
                 if (payload.lendingRecords.isNotEmpty()) {
                     db.lendingDao().insertAll(payload.lendingRecords)
                 }
-                if (payload.lendingRepayments.isNotEmpty()) {
-                    db.lendingDao().insertAllRepayments(payload.lendingRepayments)
+                val validRepayments = payload.lendingRepayments.filter { it.lendingId in validLendingIds }
+                if (validRepayments.isNotEmpty()) {
+                    validRepayments.chunked(500).forEach { chunk ->
+                        db.lendingDao().insertAllRepayments(chunk)
+                    }
                 }
                 if (payload.counterpartyMappings.isNotEmpty()) {
-                    db.categoryDao().insertMappings(payload.counterpartyMappings)
+                    payload.counterpartyMappings.chunked(500).forEach { chunk ->
+                        db.categoryDao().insertMappings(chunk)
+                    }
                 }
                 if (payload.walletBalances.isNotEmpty()) {
                     db.walletDao().insertAll(payload.walletBalances)
@@ -155,11 +179,15 @@ class BackupRepository(private val context: Context) {
                 payload.recurringPayments.forEach { rp ->
                     db.recurringPaymentDao().insert(rp)
                 }
-                payload.savingsGoals.forEach { goal ->
-                    db.savingsGoalDao().insert(goal)
+                val validGoalIds = payload.savingsGoals.map { it.id }.toSet()
+                if (payload.savingsGoals.isNotEmpty()) {
+                    db.savingsGoalDao().insertAll(payload.savingsGoals)
                 }
-                payload.savingsGoalContributions.forEach { contribution ->
-                    db.savingsGoalDao().insertContribution(contribution)
+                val validContributions = payload.savingsGoalContributions.filter { it.goalId in validGoalIds }
+                if (validContributions.isNotEmpty()) {
+                    validContributions.chunked(500).forEach { chunk ->
+                        db.savingsGoalDao().insertAllContributions(chunk)
+                    }
                 }
             }
 
@@ -184,6 +212,8 @@ class BackupRepository(private val context: Context) {
                 goalCount = payload.savingsGoals.size
             )
             Result.success(stats)
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Result.failure(e)
         }

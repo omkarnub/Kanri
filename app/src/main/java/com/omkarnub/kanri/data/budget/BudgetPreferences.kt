@@ -42,5 +42,13 @@ class BudgetPreferences(context: Context) {
             prefs.edit().putInt(KEY_CYCLE_START_DAY, clamped).apply()
             _budgetCycleStartDayFlow.value = clamped
         }
+
+    fun getLastAlertedThreshold(cycleKey: String): Int {
+        return prefs.getInt("budget_alert_threshold_$cycleKey", 0)
+    }
+
+    fun setLastAlertedThreshold(cycleKey: String, thresholdPercent: Int) {
+        prefs.edit().putInt("budget_alert_threshold_$cycleKey", thresholdPercent).apply()
+    }
 }
 

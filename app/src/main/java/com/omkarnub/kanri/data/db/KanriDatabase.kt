@@ -8,7 +8,9 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.io.File
 import java.io.FileInputStream
@@ -29,7 +31,7 @@ import androidx.room.migration.Migration
         SavingsGoalContributionEntity::class,
         WalletBalanceEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 abstract class KanriDatabase : RoomDatabase() {
@@ -45,6 +47,8 @@ abstract class KanriDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: KanriDatabase? = null
+
+        private val hasSeededThisProcess = AtomicBoolean(false)
 
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -146,6 +150,13 @@ abstract class KanriDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_ref_no ON transactions (ref_no)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_transfer_to_wallet ON transactions (transfer_to_wallet)")
+            }
+        }
+
         val DEFAULT_CATEGORIES = listOf(
             CategoryEntity(name = "Auto / Taxi Fare", colorHex = "#F59E0B", iconName = "taxi", displayOrder = 1),
             CategoryEntity(name = "Food & Dining", colorHex = "#FF7043", iconName = "restaurant", displayOrder = 2),
@@ -185,11 +196,7 @@ abstract class KanriDatabase : RoomDatabase() {
                     KanriDatabase::class.java,
                     "kanri_database"
                 )
-                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
-                    .apply {
-                        if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                        }
-                    }
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
@@ -268,6 +275,7 @@ abstract class KanriDatabase : RoomDatabase() {
                     Log.e("KanriDatabase", "Error closing database during reset", e)
                 }
                 INSTANCE = null
+                hasSeededThisProcess.set(false)
                 val dbFile = context.getDatabasePath("kanri_database")
                 try {
                     if (dbFile.exists()) dbFile.delete()
@@ -330,7 +338,7 @@ abstract class KanriDatabase : RoomDatabase() {
                     "kanri_database"
                 )
                     .openHelperFactory(factory)
-                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .build()
 
                 encryptedDb.openHelper.writableDatabase.let { db ->
@@ -373,49 +381,48 @@ abstract class KanriDatabase : RoomDatabase() {
         }
 
         private fun seedDefaultCategories(context: Context) {
-            CoroutineScope(Dispatchers.IO).launch {
+            if (!hasSeededThisProcess.compareAndSet(false, true)) return
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
                     val db = getDatabase(context)
                     val catDao = db.categoryDao()
-
-                    // 1. If both "Other" and "Others" exist, merge "Others" into "Other"
                     val allCats = catDao.getAllCategoriesSync()
-                    val otherCat = allCats.find { it.name.equals("Other", ignoreCase = true) }
-                    val othersCat = allCats.find { it.name.equals("Others", ignoreCase = true) }
-                    if (otherCat != null && othersCat != null && otherCat.id != othersCat.id) {
-                        db.openHelper.writableDatabase.execSQL(
-                            "UPDATE transactions SET category_id = ${otherCat.id} WHERE category_id = ${othersCat.id}"
-                        )
-                        db.openHelper.writableDatabase.execSQL(
-                            "DELETE FROM categories WHERE id = ${othersCat.id}"
-                        )
-                    } else if (otherCat == null && othersCat != null) {
-                        db.openHelper.writableDatabase.execSQL(
-                            "UPDATE categories SET name = 'Other' WHERE id = ${othersCat.id}"
-                        )
-                    }
 
-                    // 2. If both "Transport" and "Transport & Fuel" exist, merge "Transport" into "Transport & Fuel"
-                    val transportCat = allCats.find { it.name.equals("Transport", ignoreCase = true) }
-                    val transportFuelCat = allCats.find { it.name.equals("Transport & Fuel", ignoreCase = true) }
-                    if (transportCat != null && transportFuelCat != null && transportCat.id != transportFuelCat.id) {
-                        db.openHelper.writableDatabase.execSQL(
-                            "UPDATE transactions SET category_id = ${transportFuelCat.id} WHERE category_id = ${transportCat.id}"
-                        )
-                        db.openHelper.writableDatabase.execSQL(
-                            "DELETE FROM categories WHERE id = ${transportCat.id}"
-                        )
-                    }
+                    db.runInTransaction {
+                        val wdb = db.openHelper.writableDatabase
+                        fun mergeCategory(fromId: Long, toId: Long) {
+                            wdb.execSQL("UPDATE transactions SET category_id = ? WHERE category_id = ?", arrayOf<Any>(toId, fromId))
+                            wdb.execSQL("UPDATE counterparty_category_map SET category_id = ? WHERE category_id = ?", arrayOf<Any>(toId, fromId))
+                            wdb.execSQL("UPDATE recurring_payments SET category_id = ? WHERE category_id = ?", arrayOf<Any>(toId, fromId))
+                            wdb.execSQL("DELETE FROM categories WHERE id = ?", arrayOf<Any>(fromId))
+                        }
 
-                    // 3. Remove any remaining duplicate categories by lowercase name
-                    val currentCats = catDao.getAllCategoriesSync()
-                    val seen = mutableSetOf<String>()
-                    for (cat in currentCats) {
-                        val key = cat.name.trim().lowercase()
-                        if (key in seen) {
-                            db.openHelper.writableDatabase.execSQL("DELETE FROM categories WHERE id = ${cat.id}")
-                        } else {
-                            seen.add(key)
+                        // 1. Merge "Others" into "Other" atomically without leaving orphaned rows
+                        val otherCat = allCats.find { it.name.equals("Other", ignoreCase = true) }
+                        val othersCat = allCats.find { it.name.equals("Others", ignoreCase = true) }
+                        if (otherCat != null && othersCat != null && otherCat.id != othersCat.id) {
+                            mergeCategory(othersCat.id, otherCat.id)
+                        } else if (otherCat == null && othersCat != null) {
+                            wdb.execSQL("UPDATE categories SET name = 'Other' WHERE id = ?", arrayOf<Any>(othersCat.id))
+                        }
+
+                        // 2. Merge "Transport" into "Transport & Fuel" atomically
+                        val transportCat = allCats.find { it.name.equals("Transport", ignoreCase = true) }
+                        val transportFuelCat = allCats.find { it.name.equals("Transport & Fuel", ignoreCase = true) }
+                        if (transportCat != null && transportFuelCat != null && transportCat.id != transportFuelCat.id) {
+                            mergeCategory(transportCat.id, transportFuelCat.id)
+                        }
+
+                        // 3. Reassign and remove any remaining duplicate categories by lowercase name
+                        val seenIds = mutableMapOf<String, Long>()
+                        for (cat in allCats) {
+                            val key = cat.name.trim().lowercase()
+                            val canonicalId = seenIds[key]
+                            if (canonicalId != null && canonicalId != cat.id) {
+                                mergeCategory(cat.id, canonicalId)
+                            } else {
+                                seenIds[key] = cat.id
+                            }
                         }
                     }
 

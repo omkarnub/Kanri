@@ -16,7 +16,10 @@ import com.omkarnub.kanri.widget.render.WidgetRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * Common base for all 12 Kanri Pixel DotTiles widget providers.
@@ -45,17 +48,20 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
     ) {
         if (appWidgetIds.isEmpty()) return
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        val appContext = context.applicationContext
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val state = loadState(context)
-                val frames = 8
-                for (f in 1..frames) {
-                    val progress = f.toFloat() / frames
+                withTimeout(8_500L) {
+                    val state = loadState(appContext)
+                    // Single final frame on periodic system updates avoids 8x Binder IPC & battery drain
                     for (id in appWidgetIds) {
-                        renderFrame(context, appWidgetManager, id, state, progress)
+                        renderFrame(appContext, appWidgetManager, id, state, progress = 1.0f)
                     }
-                    if (f < frames) delay(50L)
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.e("BasePixelWidget", "Widget onUpdate failed", e)
             } finally {
                 pendingResult.finish()
             }
@@ -69,10 +75,17 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        val appContext = context.applicationContext
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val state = loadState(context)
-                renderFrame(context, appWidgetManager, appWidgetId, state, progress = 1.0f)
+                withTimeout(8_500L) {
+                    val state = loadState(appContext)
+                    renderFrame(appContext, appWidgetManager, appWidgetId, state, progress = 1.0f)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.e("BasePixelWidget", "Widget options update failed", e)
             } finally {
                 pendingResult.finish()
             }
@@ -124,6 +137,7 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
     }
 
     companion object {
+        @Volatile
         private var lastBurstTime = 0L
 
         fun <P : BasePixelWidgetProvider<T>, T : WidgetState> triggerUpdate(
@@ -140,23 +154,30 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
             val allowBurst = playBurst && (now - lastBurstTime >= PixelMotion.BURST_RATE_LIMIT_MS)
             if (allowBurst) lastBurstTime = now
 
-            CoroutineScope(Dispatchers.IO).launch {
-                val providerInstance = providerClass.getDeclaredConstructor().newInstance()
-                val state = providerInstance.loadState(context)
+            val appContext = context.applicationContext
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    val providerInstance = providerClass.getDeclaredConstructor().newInstance()
+                    val state = providerInstance.loadState(appContext)
 
-                if (allowBurst) {
-                    val frames = 8
-                    for (f in 1..frames) {
-                        val progress = f.toFloat() / frames
-                        for (id in ids) {
-                            providerInstance.renderFrame(context, appWidgetManager, id, state, progress)
+                    if (allowBurst) {
+                        val frames = 4
+                        for (f in 1..frames) {
+                            val progress = f.toFloat() / frames
+                            for (id in ids) {
+                                providerInstance.renderFrame(appContext, appWidgetManager, id, state, progress)
+                            }
+                            if (f < frames) delay(60L)
                         }
-                        if (f < frames) delay(50L)
+                    } else {
+                        for (id in ids) {
+                            providerInstance.renderFrame(appContext, appWidgetManager, id, state, progress = 1.0f)
+                        }
                     }
-                } else {
-                    for (id in ids) {
-                        providerInstance.renderFrame(context, appWidgetManager, id, state, progress = 1.0f)
-                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    android.util.Log.e("BasePixelWidget", "Widget triggerUpdate failed", e)
                 }
             }
         }

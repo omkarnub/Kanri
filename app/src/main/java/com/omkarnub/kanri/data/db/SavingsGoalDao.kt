@@ -1,4 +1,4 @@
-﻿package com.omkarnub.kanri.data.db
+package com.omkarnub.kanri.data.db
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -63,6 +63,15 @@ interface SavingsGoalDao {
 
     @Query("DELETE FROM savings_goal_contributions WHERE goal_id = :goalId")
     suspend fun deleteContributionsForGoal(goalId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(goals: List<SavingsGoalEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllContributions(contributions: List<SavingsGoalContributionEntity>)
+
+    @Query("SELECT * FROM savings_goal_contributions ORDER BY timestamp DESC, id DESC")
+    suspend fun getAllContributionsSync(): List<SavingsGoalContributionEntity>
 
     @Query("DELETE FROM savings_goal_contributions")
     suspend fun deleteAllContributions()

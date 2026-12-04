@@ -31,3 +31,14 @@ Lcom/omkarnub/kanri/ui/splash/KanriSplashScreenKt;
 Lcom/omkarnub/kanri/util/CurrencyUtils;
 Lcom/omkarnub/kanri/util/CurrencyPreferences;
 
+Lcom/omkarnub/kanri/data/parser/SmsParser;
+HSPLcom/omkarnub/kanri/data/parser/SmsParser;->parse(Ljava/lang/String;Ljava/lang/String;J)Lcom/omkarnub/kanri/data/parser/ParsedTransaction;
+Lcom/omkarnub/kanri/data/parser/BankSmsPatterns;
+Lcom/omkarnub/kanri/util/MoneyMath;
+Lcom/omkarnub/kanri/data/budget/BudgetCalculator;
+Lcom/omkarnub/kanri/data/budget/BudgetAlertManager;
+Lcom/omkarnub/kanri/data/wallet/WalletBalanceCalculator;
+Lcom/omkarnub/kanri/ui/search/SearchViewModel;
+Lcom/omkarnub/kanri/ui/search/SearchScreenKt;
+Lcom/omkarnub/kanri/ui/month/MonthViewModel;
+Lcom/omkarnub/kanri/ui/insights/InsightsViewModel;

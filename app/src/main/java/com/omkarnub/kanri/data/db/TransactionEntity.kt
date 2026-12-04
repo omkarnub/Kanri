@@ -15,7 +15,9 @@ import androidx.room.PrimaryKey
         Index(value = ["is_duplicate"]),
         Index(value = ["needs_review"]),
         Index(value = ["counterparty"]),
-        Index(value = ["type", "timestamp"])
+        Index(value = ["type", "timestamp"]),
+        Index(value = ["ref_no"]),
+        Index(value = ["transfer_to_wallet"])
     ]
 )
 data class TransactionEntity(
