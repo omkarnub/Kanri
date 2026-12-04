@@ -8,9 +8,9 @@
   Kanri reads your bank SMS and payment notifications, keeps a running tally of every rupee that moves, and never sends any of it off your phone.
 
   <p align="center">
-    <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=kanri" target="_blank">
-      <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52" />
-    </a>
+    <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=kanri" target="_blank"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52" /></a>
+    &nbsp;&nbsp;
+    <a href="https://github.com/omkarnub/Kanri/releases/latest" target="_blank"><img src="assets/github-badge.svg" alt="Download on GitHub" height="52" /></a>
   </p>
 
   [![Website](https://img.shields.io/badge/Website-kanri--web-30A46C?style=for-the-badge)](https://omkarnub.github.io/kanri-web/)
@@ -163,9 +163,9 @@ flowchart LR
 ## Installation :package:
 
 <p align="center">
-  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=kanri" target="_blank">
-    <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="60" />
-  </a>
+  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=kanri" target="_blank"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="60" /></a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/omkarnub/Kanri/releases/latest" target="_blank"><img src="assets/github-badge.svg" alt="Download on GitHub" height="60" /></a>
 </p>
 
 Kanri is available directly on **Orion Store** for automated background updates and verified release delivery, or you can sideload the standalone signed APK.
