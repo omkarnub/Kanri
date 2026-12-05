@@ -143,7 +143,7 @@ fun DiagnosticsSheet(
             KanriGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                level = GlassLevel.Blur
+                level = GlassLevel.Flat
             ) {
                 Row(
                     modifier = Modifier

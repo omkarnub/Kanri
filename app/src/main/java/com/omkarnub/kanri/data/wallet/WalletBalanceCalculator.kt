@@ -199,4 +199,39 @@ object WalletBalanceCalculator {
         val adjustmentPaise = MoneyMath.toPaise(desiredBalance) - MoneyMath.toPaise(currentBalance)
         return MoneyMath.fromPaise(MoneyMath.toPaise(currentOpeningAmount) + adjustmentPaise)
     }
+
+    /**
+     * Computes exact integer-paise balance for a specific [com.omkarnub.kanri.data.db.BankAccountEntity]:
+     * openingBalance + credits - debits + transfersIn - transfersOut.
+     */
+    fun bankAccountBalance(
+        accountId: Long,
+        openingAmount: Double,
+        openingTimestamp: Long,
+        transactions: List<WalletTxnRow>
+    ): Double {
+        var deltaPaise = 0L
+        for (tx in transactions) {
+            if (tx.isDuplicate) continue
+            if (tx.timestamp < openingTimestamp) continue
+
+            val amtPaise = MoneyMath.toPaise(tx.amount)
+            val isTransfer = tx.transferToWallet != null || tx.transferToAccountId != null
+            if (isTransfer) {
+                if (tx.accountId == accountId) {
+                    deltaPaise -= amtPaise
+                }
+                if (tx.transferToAccountId == accountId) {
+                    deltaPaise += amtPaise
+                }
+            } else if (tx.accountId == accountId) {
+                if (tx.type.equals("CREDIT", ignoreCase = true)) {
+                    deltaPaise += amtPaise
+                } else if (tx.type.equals("DEBIT", ignoreCase = true)) {
+                    deltaPaise -= amtPaise
+                }
+            }
+        }
+        return MoneyMath.fromPaise(MoneyMath.toPaise(openingAmount) + deltaPaise)
+    }
 }

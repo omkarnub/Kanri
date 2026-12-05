@@ -114,6 +114,11 @@ class KanriNotificationListenerService : NotificationListenerService() {
         if (!NotificationParser.isReceiveAppSupported(packageName)) {
             return
         }
+        val appPrefs = com.omkarnub.kanri.data.notification.PaymentAppPreferences.getInstance(applicationContext)
+        if (!appPrefs.isAppEnabled(packageName)) {
+            return
+        }
+        val configuredRoute = appPrefs.getRouteTarget(packageName)
 
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
@@ -182,7 +187,9 @@ class KanriNotificationListenerService : NotificationListenerService() {
                     dao = db.transactionDao(),
                     categoryDao = db.categoryDao(),
                     parsed = parsed,
-                    atmMode = atmMode
+                    atmMode = atmMode,
+                    bankAccountDao = db.bankAccountDao(),
+                    routeOverride = configuredRoute
                 )
 
                 when (result) {

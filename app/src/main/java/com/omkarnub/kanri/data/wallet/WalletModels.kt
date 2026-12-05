@@ -11,7 +11,11 @@ data class WalletTxnRow(
     val transferToWallet: String?,
     val timestamp: Long,
     @ColumnInfo(name = "is_duplicate")
-    val isDuplicate: Boolean
+    val isDuplicate: Boolean,
+    @ColumnInfo(name = "account_id")
+    val accountId: Long? = null,
+    @ColumnInfo(name = "transfer_to_account_id")
+    val transferToAccountId: Long? = null
 )
 
 data class WalletBalances(
@@ -22,5 +26,15 @@ data class WalletBalances(
     val cashOpeningTimestamp: Long? = null,
     val onlineOpeningTimestamp: Long? = null,
     val cashTodayNet: Double = 0.0,
-    val onlineTodayNet: Double = 0.0
+    val onlineTodayNet: Double = 0.0,
+    val bankAccountSummaries: List<BankAccountBalanceSummary> = emptyList()
+)
+
+data class BankAccountBalanceSummary(
+    val accountId: Long,
+    val bankName: String,
+    val accountMask: String,
+    val displayLabel: String,
+    val balance: Double,
+    val isDefault: Boolean
 )

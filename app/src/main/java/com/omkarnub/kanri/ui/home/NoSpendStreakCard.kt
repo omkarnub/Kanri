@@ -6,6 +6,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import com.omkarnub.kanri.util.CurrencyUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,8 +63,10 @@ fun NoSpendStreakCard(
     streakState: StreakState,
     lastCelebratedMilestone: Int,
     onMilestoneCelebrated: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUpdateDailyLimit: ((Double) -> Unit)? = null
 ) {
+    var showLimitDialog by remember { mutableStateOf(false) }
     // Milestone micro-animation (scale + glow)
     val scaleAnim = remember { Animatable(1f) }
     val glowAnim = remember { Animatable(0f) }
@@ -111,14 +123,40 @@ fun NoSpendStreakCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "NO-SPEND STREAK",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.3.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                val headerLabel = if (streakState.dailyLimitAmount > 0.0) {
+                    "UNDER ${CurrencyUtils.formatCurrency(streakState.dailyLimitAmount, includeDecimals = false).uppercase()}/DAY STREAK"
+                } else {
+                    "NO-SPEND STREAK"
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = headerLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.3.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (onUpdateDailyLimit != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showLimitDialog = true }
+                        ) {
+                            Text(
+                                text = "Edit cap",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
 
                 if (streakState.currentStreak >= 3) {
                     Surface(
@@ -235,6 +273,73 @@ fun NoSpendStreakCard(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    if (showLimitDialog && onUpdateDailyLimit != null) {
+        var customText by remember(streakState.dailyLimitAmount) {
+            mutableStateOf(
+                if (streakState.dailyLimitAmount > 0.0) streakState.dailyLimitAmount.toInt().toString() else ""
+            )
+        }
+        val presets = listOf(0.0, 50.0, 100.0, 200.0, 500.0)
+        AlertDialog(
+            onDismissRequest = { showLimitDialog = false },
+            title = { Text("Daily Streak Spend Cap") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Days where you spend at or below this limit count toward your streak. Set 0 for strict no-spend.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        presets.forEach { preset ->
+                            val selected = kotlin.math.abs(streakState.dailyLimitAmount - preset) < 0.01
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        onUpdateDailyLimit(preset)
+                                        showLimitDialog = false
+                                    }
+                            ) {
+                                Text(
+                                    text = if (preset == 0.0) "0" else "${CurrencyUtils.getCurrencySymbol()}${preset.toInt()}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = customText,
+                        onValueChange = { input -> customText = input.filter { it.isDigit() || it == '.' } },
+                        label = { Text("Custom daily limit (${CurrencyUtils.getCurrencySymbol()})") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = customText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                        onUpdateDailyLimit(parsed)
+                        showLimitDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLimitDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

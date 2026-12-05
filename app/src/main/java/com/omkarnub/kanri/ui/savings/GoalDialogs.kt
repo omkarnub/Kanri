@@ -97,17 +97,20 @@ import com.omkarnub.kanri.util.rememberKanriHaptics
 @Composable
 fun AddEditSavingsGoalDialog(
     goalToEdit: SavingsGoalEntity? = null,
+    walletOptions: List<Pair<String?, String>> = listOf(null to "Unlinked", "CASH" to "Cash", "ONLINE" to "Online"),
     onDismiss: () -> Unit,
     onConfirm: (
         title: String,
         targetAmount: Double,
         initialSaved: Double,
         iconKey: String,
-        targetDate: Long?
+        targetDate: Long?,
+        linkedWalletId: String?
     ) -> Unit
 ) {
     val isEditMode = goalToEdit != null
     var title by remember { mutableStateOf(goalToEdit?.title ?: "") }
+    var selectedWalletId by remember { mutableStateOf(goalToEdit?.linkedWalletId) }
     var targetAmountStr by remember {
         mutableStateOf(if (isEditMode) goalToEdit?.targetAmount?.toLong()?.toString() ?: "" else "")
     }
@@ -392,7 +395,40 @@ fun AddEditSavingsGoalDialog(
 
                 // Live Monthly Savings Projection Banner
                 if (monthlyPace != null && monthlyPace > 0) {
-                    Spacer(modifier = Modifier.height(14.dp))
+                                    Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "LINKED WALLET (DEDUCTS ON DEPOSIT)",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.0.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    walletOptions.take(4).forEach { (walletKey, label) ->
+                        val isSelected = selectedWalletId == walletKey
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { selectedWalletId = walletKey }
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -436,7 +472,7 @@ fun AddEditSavingsGoalDialog(
                     val initial = currentSavedStr.toDoubleOrNull() ?: 0.0
                     if (title.isNotBlank() && target > 0.0) {
                         haptics.success()
-                        onConfirm(title.trim(), target, initial, selectedIconKey, targetDateMillis)
+                        onConfirm(title.trim(), target, initial, selectedIconKey, targetDateMillis, selectedWalletId)
                     }
                 },
                 enabled = title.isNotBlank() && (targetAmountStr.toDoubleOrNull() ?: 0.0) > 0.0,
@@ -847,7 +883,7 @@ fun GoalDetailsSheet(
             KanriGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                level = GlassLevel.Blur
+                level = GlassLevel.Flat
             ) {
                 Row(
                     modifier = Modifier

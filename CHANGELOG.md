@@ -5,6 +5,19 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-05
+
+### Added
+- **Multi-Bank Account Tracking & Auto-Discovery (`BankAccountEntity.kt`, `BankAccountDao.kt`, `BankAccountDiscoveryNotifier.kt`, `BankLogoIcon.kt`, `ic_bank_*.xml`)**: Added per-bank account tracking, automatic bank account discovery from incoming SMS, 27 bank/UPI vector logos, and flipboard bank account cards in `WheresMyMoneyCard` and `WalletSheet`.
+- **Goal ↔ Linked Wallet Sync (`GoalWalletSyncHelper.kt`, `SavingsGoalEntity.kt`, `GoalsScreen.kt`, `GoalDialogs.kt`)**: Linked savings goals to wallets with automatic balance sync.
+- **Payment App Routing (`PaymentAppPreferences.kt`, `PaymentAppRoutingSheet.kt`, `KanriNotificationListenerService.kt`)**: Added per-app notification capture routing controls in Settings.
+- **Daily Streak Limit & 3-Step Back Navigation (`StreakDataStore.kt`, `NoSpendStreakCard.kt`, `HomeScreen.kt`, `MainNavigationScreen.kt`)**: Added configurable daily spend limit for No-Spend Streaks and 3-step back handling (close `+` menu → return to Home tab → double-back to exit).
+- **Tests (`Phase6FeaturesTest.kt`)**: Added unit tests for bank accounts, goal-wallet sync, and streak limits.
+
+### Changed
+- **Settings & UI Polish (`SettingsScreen.kt`, `KanriGlass.kt`, `InstantPopupCard.kt`, `InstantPopupService.kt`, `BackupRestoreSheet.kt`, `ExportStatementSheet.kt`, `DiagnosticsSheet.kt`, `SecuritySettingsSheet.kt`)**: Streamlined Settings into Essentials / More Customisation tiers and refined glass/popup styling.
+- **Version Bump**: Bumped version to `1.4.0` (Build 82).
+
 ## [1.3.1] - 2026-12-05
 
 ### Added

@@ -360,23 +360,24 @@ private fun ThemedInstantPopupCardContent(
             }
         }
 
+    val crossWindowBlurOk = com.omkarnub.kanri.ui.theme.GlassCapabilities.isCrossWindowBlurEnabled()
     val cardModifier = when {
         isGlass -> baseModifier
             .clip(cardShape)
-            .background(Color(0xFF141414).copy(alpha = 0.35f))
+            .background(Color(0xFF14161D).copy(alpha = if (crossWindowBlurOk) 0.62f else 0.90f))
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.03f)
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.04f)
                     )
                 )
             )
             .border(
-                width = 0.8.dp,
+                width = 1.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.45f),
+                        Color.White.copy(alpha = 0.48f),
                         Color.White.copy(alpha = 0.12f)
                     )
                 ),

@@ -104,7 +104,8 @@ class SmsReceiver : BroadcastReceiver() {
                         dao = db.transactionDao(),
                         categoryDao = db.categoryDao(),
                         parsed = parsed,
-                        atmMode = atmMode
+                        atmMode = atmMode,
+                        bankAccountDao = db.bankAccountDao()
                     )
 
                     when (result) {
@@ -162,6 +163,11 @@ class SmsReceiver : BroadcastReceiver() {
                                         bank = entity.bank,
                                         sourceType = entity.sourceType
                                     )
+                                }
+                                result.newlyDiscoveredAccount?.let { pendingAcc ->
+                                    runCatching {
+                                        com.omkarnub.kanri.data.wallet.BankAccountDiscoveryNotifier.notifyNewAccountDetected(appContext, pendingAcc)
+                                    }
                                 }
                                 if (isDebit) {
                                     runCatching {

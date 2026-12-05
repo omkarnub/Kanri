@@ -192,10 +192,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     val streakState: StateFlow<StreakState> = combine(
         transactionDao.getTransactionsWithCategory(),
-        midnightRolloverFlow
-    ) { txWithCatList, _ ->
+        midnightRolloverFlow,
+        streakDataStore.dailyStreakLimitPaise
+    ) { txWithCatList, _, dailyLimitPaise ->
         val txList = txWithCatList.map { it.transaction }
-        StreakCalculator.calculateStreak(txList)
+        StreakCalculator.calculateStreak(txList, dailyLimitPaise = dailyLimitPaise)
     }.flowOn(Dispatchers.Default)
     .stateIn(
         scope = viewModelScope,
@@ -542,6 +543,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setDailyStreakLimit(limitRupees: Double) {
+        viewModelScope.launch {
+            streakDataStore.setDailyStreakLimitPaise(MoneyMath.toPaise(limitRupees.coerceAtLeast(0.0)))
+            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
+        }
+    }
+
     fun assignCategory(
         transactionId: Long,
         counterparty: String?,
@@ -610,20 +618,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 atmMode = atmMode
             )
 
+            val defaultBank = if (resolvedWallet.wallet == "ONLINE") {
+                val confirmed = db.bankAccountDao().getConfirmedAccountsSync()
+                confirmed.firstOrNull { it.isDefault } ?: confirmed.firstOrNull()
+            } else null
+
             val entity = TransactionEntity(
                 type = type.uppercase(Locale.ROOT),
                 amount = amount,
                 sourceType = sourceType.uppercase(Locale.ROOT),
                 counterparty = counterparty.trim(),
                 displayName = counterparty.trim(),
-                bank = if (sourceType.equals("CASH", ignoreCase = true)) "Cash" else null,
+                bank = if (sourceType.equals("CASH", ignoreCase = true)) "Cash" else defaultBank?.bankName,
                 refNo = null,
                 timestamp = timestamp,
                 categoryId = resolvedCategoryId,
                 rawSms = "Manual entry: $counterparty",
                 isManualEntry = true,
                 wallet = resolvedWallet.wallet,
-                transferToWallet = resolvedWallet.transferToWallet
+                transferToWallet = resolvedWallet.transferToWallet,
+                accountId = defaultBank?.id
             )
             transactionDao.insert(entity)
             if (entity.type == "DEBIT" && !entity.isTransfer) {

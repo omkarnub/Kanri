@@ -24,6 +24,7 @@ class BackupRepository(private val context: Context) {
         val recurringPayments = db.recurringPaymentDao().getAllRecurringPaymentsSync()
         val savingsGoals = db.savingsGoalDao().getAllGoalsSync()
         val savingsGoalContributions = db.savingsGoalDao().getAllContributionsSync()
+        val bankAccounts = db.bankAccountDao().getAllAccountsSync()
 
         BackupPayload(
             transactions = txs,
@@ -35,7 +36,8 @@ class BackupRepository(private val context: Context) {
             walletBalances = walletBalances,
             recurringPayments = recurringPayments,
             savingsGoals = savingsGoals,
-            savingsGoalContributions = savingsGoalContributions
+            savingsGoalContributions = savingsGoalContributions,
+            bankAccounts = bankAccounts
         )
     }
 
@@ -145,6 +147,7 @@ class BackupRepository(private val context: Context) {
                     db.categoryDao().deleteAllMappings()
                     db.categoryDao().deleteAllCategories()
                     db.walletDao().deleteAll()
+                    db.bankAccountDao().deleteAll()
                 }
 
                 if (payload.categories.isNotEmpty()) {
@@ -175,6 +178,9 @@ class BackupRepository(private val context: Context) {
                 }
                 if (payload.walletBalances.isNotEmpty()) {
                     db.walletDao().insertAll(payload.walletBalances)
+                }
+                if (payload.bankAccounts.isNotEmpty()) {
+                    db.bankAccountDao().insertAll(payload.bankAccounts)
                 }
                 payload.recurringPayments.forEach { rp ->
                     db.recurringPaymentDao().insert(rp)

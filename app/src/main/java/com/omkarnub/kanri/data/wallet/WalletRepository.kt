@@ -35,15 +35,52 @@ class WalletRepository(
      * Observes live balances: Cash, Online, Total.
      */
     fun observeBalances(): Flow<WalletBalances> {
+        val bankAccountsFlow = db?.bankAccountDao()?.observeConfirmedAccounts()
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
         return combine(
             walletDao.observeBalances(),
-            transactionDao.observeWalletTransactions()
-        ) { balanceEntities, txRows ->
-            if (balanceEntities.isEmpty()) {
-                WalletBalances(cash = 0.0, online = 0.0, total = 0.0, isConfigured = false)
+            transactionDao.observeWalletTransactions(),
+            bankAccountsFlow
+        ) { balanceEntities, txRows, confirmedAccounts ->
+            val summaries = confirmedAccounts.map { acc ->
+                BankAccountBalanceSummary(
+                    accountId = acc.id,
+                    bankName = acc.bankName,
+                    accountMask = acc.accountMask,
+                    displayLabel = acc.displayLabel,
+                    balance = WalletBalanceCalculator.bankAccountBalance(
+                        accountId = acc.id,
+                        openingAmount = acc.openingBalance,
+                        openingTimestamp = acc.openingTimestamp,
+                        transactions = txRows
+                    ),
+                    isDefault = acc.isDefault
+                )
+            }
+            if (balanceEntities.isEmpty() && summaries.isEmpty()) {
+                WalletBalances(
+                    cash = 0.0,
+                    online = 0.0,
+                    total = 0.0,
+                    isConfigured = false,
+                    bankAccountSummaries = emptyList()
+                )
             } else {
                 val map = balanceEntities.associateBy { it.walletId.uppercase() }
-                WalletBalanceCalculator.balances(map, txRows)
+                val base = WalletBalanceCalculator.balances(map, txRows)
+                if (summaries.isNotEmpty()) {
+                    // Guarantee Online Total == exact paise sum of all confirmed bank accounts, and Total == Cash + Online
+                    val sumBanks = com.omkarnub.kanri.util.MoneyMath.sumAmounts(summaries.map { it.balance })
+                    val totalLiquid = com.omkarnub.kanri.util.MoneyMath.add(base.cash, sumBanks)
+                    base.copy(
+                        online = sumBanks,
+                        total = totalLiquid,
+                        isConfigured = true,
+                        bankAccountSummaries = summaries
+                    )
+                } else {
+                    base.copy(bankAccountSummaries = emptyList())
+                }
             }
         }
     }
@@ -304,5 +341,101 @@ class WalletRepository(
                 KanriWidgetsUpdater.updateAllWidgets(context)
             } catch (ce: CancellationException) { throw ce } catch (e: Exception) { Log.w("WalletRepository", "Non-fatal sync failure", e) }
         }
+    }
+
+    /**
+     * Adjusts an individual bank account's opening balance so its live balance becomes [desiredBalance]
+     * without altering or deleting any transaction history.
+     */
+    suspend fun correctBankAccountBalance(
+        accountId: Long,
+        desiredBalance: Double
+    ): Unit = withContext(Dispatchers.IO) {
+        val bankDao = db?.bankAccountDao() ?: return@withContext
+        val account = bankDao.getById(accountId) ?: return@withContext
+        val txRows = transactionDao.getWalletTransactionsSync()
+        val currentBalance = WalletBalanceCalculator.bankAccountBalance(
+            accountId = account.id,
+            openingAmount = account.openingBalance,
+            openingTimestamp = account.openingTimestamp,
+            transactions = txRows
+        )
+        val newOpening = WalletBalanceCalculator.correctionToOpening(
+            desiredBalance = desiredBalance,
+            currentBalance = currentBalance,
+            currentOpeningAmount = account.openingBalance
+        )
+        bankDao.updateOpeningBalance(accountId, newOpening)
+        if (context != null) {
+            runCatching { com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context) }
+        }
+    }
+
+    /**
+     * Sets [accountId] as the sole default online bank account atomically.
+     */
+    suspend fun setDefaultBankAccount(accountId: Long): Unit = withContext(Dispatchers.IO) {
+        val bankDao = db?.bankAccountDao() ?: return@withContext
+        runInTransaction {
+            bankDao.clearDefaultFlags()
+            bankDao.setDefaultAccount(accountId)
+        }
+    }
+
+    /**
+     * Archives a bank account safely without deleting historical transactions,
+     * promoting the next active account to default if the archived one was default.
+     */
+    suspend fun archiveBankAccount(accountId: Long): Unit = withContext(Dispatchers.IO) {
+        val bankDao = db?.bankAccountDao() ?: return@withContext
+        runInTransaction {
+            val target = bankDao.getById(accountId)
+            bankDao.archiveAccount(accountId)
+            if (target?.isDefault == true) {
+                val remaining = bankDao.getConfirmedAccountsSync().firstOrNull { it.id != accountId }
+                if (remaining != null) {
+                    bankDao.clearDefaultFlags()
+                    bankDao.setDefaultAccount(remaining.id)
+                }
+            }
+        }
+        if (context != null) {
+            runCatching { com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context) }
+        }
+    }
+
+    /**
+     * Supports internal transfers between Cash <-> Bank Account or Bank Account A -> Bank Account B.
+     */
+    suspend fun moveMoneyBetweenAccounts(
+        fromWallet: String,
+        toWallet: String,
+        fromAccountId: Long? = null,
+        toAccountId: Long? = null,
+        amount: Double,
+        timestamp: Long = System.currentTimeMillis(),
+        note: String? = null
+    ): Long = withContext(Dispatchers.IO) {
+        val cleanAmount = com.omkarnub.kanri.util.MoneyMath.roundTo2Decimals(amount)
+        require(cleanAmount > 0.0) { "Transfer amount must be positive" }
+        val tx = com.omkarnub.kanri.data.db.TransactionEntity(
+            type = "DEBIT",
+            amount = cleanAmount,
+            sourceType = "WALLET_TRANSFER",
+            counterparty = note?.takeIf { it.isNotBlank() } ?: "Account Transfer",
+            displayName = note?.takeIf { it.isNotBlank() } ?: "Account Transfer",
+            timestamp = timestamp,
+            rawSms = "Internal transfer",
+            isManualEntry = true,
+            wallet = fromWallet.uppercase().trim(),
+            transferToWallet = toWallet.uppercase().trim(),
+            accountId = fromAccountId,
+            transferToAccountId = toAccountId
+        )
+        val id = transactionDao.insert(tx)
+        if (context != null) {
+            runCatching { com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context) }
+        }
+        id
     }
 }

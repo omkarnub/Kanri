@@ -1,5 +1,6 @@
 package com.omkarnub.kanri.data.backup
 
+import com.omkarnub.kanri.data.db.BankAccountEntity
 import com.omkarnub.kanri.data.db.BudgetEntity
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.data.db.CounterpartyCategoryMapEntity
@@ -26,7 +27,8 @@ data class BackupPayload(
     val walletBalances: List<WalletBalanceEntity> = emptyList(),
     val recurringPayments: List<RecurringPaymentEntity> = emptyList(),
     val savingsGoals: List<SavingsGoalEntity> = emptyList(),
-    val savingsGoalContributions: List<SavingsGoalContributionEntity> = emptyList()
+    val savingsGoalContributions: List<SavingsGoalContributionEntity> = emptyList(),
+    val bankAccounts: List<BankAccountEntity> = emptyList()
 ) {
     companion object {
         const val CURRENT_VERSION = 3
@@ -73,6 +75,8 @@ object BackupJsonParser {
             obj.put("notes", tx.notes ?: JSONObject.NULL)
             obj.put("wallet", tx.wallet)
             obj.put("transferToWallet", tx.transferToWallet ?: JSONObject.NULL)
+            obj.put("accountId", tx.accountId ?: JSONObject.NULL)
+            obj.put("transferToAccountId", tx.transferToAccountId ?: JSONObject.NULL)
             txArray.put(obj)
         }
         root.put("transactions", txArray)

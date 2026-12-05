@@ -23,6 +23,7 @@ import com.omkarnub.kanri.widget.core.ReviewInboxWidgetState
 import com.omkarnub.kanri.widget.core.MonthDeltaWidgetState
 import com.omkarnub.kanri.widget.core.QuickActionsWidgetState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -463,7 +464,8 @@ object WidgetDataSource {
     suspend fun getStreakState(context: Context): StreakWidgetState = withContext(Dispatchers.IO) {
         val db = KanriDatabase.getDatabase(context)
         val allTxs = db.transactionDao().getAllTransactionsSync()
-        val streakState = StreakCalculator.calculateStreak(allTxs)
+        val streakLimitPaise = runCatching { com.omkarnub.kanri.data.analytics.StreakDataStore(context).dailyStreakLimitPaise.first() }.getOrDefault(0L)
+        val streakState = StreakCalculator.calculateStreak(allTxs, dailyLimitPaise = streakLimitPaise)
 
         // Generate last 30 days boolean array (true = no spend)
         val cal = Calendar.getInstance()

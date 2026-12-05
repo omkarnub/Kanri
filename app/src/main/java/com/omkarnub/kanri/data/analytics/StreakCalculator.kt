@@ -2,6 +2,7 @@ package com.omkarnub.kanri.data.analytics
 
 import androidx.compose.runtime.Immutable
 import com.omkarnub.kanri.data.db.TransactionEntity
+import com.omkarnub.kanri.util.MoneyMath
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.util.Calendar
@@ -24,7 +25,8 @@ data class StreakState(
     val currentMonthName: String = "",
     val last7Days: List<DayStreakStatus> = emptyList(),
     val isStreakActive: Boolean = true,
-    val isFirstUse: Boolean = false
+    val isFirstUse: Boolean = false,
+    val dailyLimitAmount: Double = 0.0
 )
 
 object StreakCalculator {
@@ -37,8 +39,11 @@ object StreakCalculator {
      */
     fun calculateStreak(
         transactions: List<TransactionEntity>,
-        nowCalendar: Calendar = Calendar.getInstance()
+        nowCalendar: Calendar = Calendar.getInstance(),
+        dailyLimitPaise: Long = 0L
     ): StreakState {
+        val safeLimitPaise = dailyLimitPaise.coerceAtLeast(0L)
+        val dailyLimitAmount = MoneyMath.fromPaise(safeLimitPaise)
         val monthFormat = SimpleDateFormat("MMMM", Locale.getDefault())
         val currentMonthName = monthFormat.format(nowCalendar.time)
 
@@ -51,7 +56,8 @@ object StreakCalculator {
                 currentMonthName = currentMonthName,
                 last7Days = generateLast7Days(emptySet(), null, nowCalendar),
                 isStreakActive = false,
-                isFirstUse = true
+                isFirstUse = true,
+                dailyLimitAmount = dailyLimitAmount
             )
         }
 
@@ -65,7 +71,8 @@ object StreakCalculator {
                 currentMonthName = currentMonthName,
                 last7Days = generateLast7Days(emptySet(), null, nowCalendar),
                 isStreakActive = false,
-                isFirstUse = true
+                isFirstUse = true,
+                dailyLimitAmount = dailyLimitAmount
             )
         }
 
@@ -93,15 +100,22 @@ object StreakCalculator {
                 currentMonthName = currentMonthName,
                 last7Days = generateLast7Days(emptySet(), todayCal.timeInMillis, nowCalendar),
                 isStreakActive = false,
-                isFirstUse = true
+                isFirstUse = true,
+                dailyLimitAmount = dailyLimitAmount
             )
         }
 
-        // Map dates with expenses (Set of start-of-day millis)
-        val expenseDates = HashSet<Long>()
+        // Aggregate daily debit spend in exact paise; day breaks streak only if spend > safeLimitPaise
+        val dailySpendPaise = HashMap<Long, Long>()
         for (tx in debitTransactions) {
             val txDayMillis = getStartOfDayMillis(tx.timestamp, nowCalendar.timeZone)
-            expenseDates.add(txDayMillis)
+            dailySpendPaise[txDayMillis] = (dailySpendPaise[txDayMillis] ?: 0L) + MoneyMath.toPaise(tx.amount)
+        }
+        val expenseDates = HashSet<Long>()
+        for ((dayMillis, spentPaise) in dailySpendPaise) {
+            if (spentPaise > safeLimitPaise) {
+                expenseDates.add(dayMillis)
+            }
         }
 
         val todayMillis = todayCal.timeInMillis
@@ -189,7 +203,8 @@ object StreakCalculator {
             currentMonthName = currentMonthName,
             last7Days = last7Days,
             isStreakActive = !todayHasSpend,
-            isFirstUse = false
+            isFirstUse = false,
+            dailyLimitAmount = dailyLimitAmount
         )
     }
 

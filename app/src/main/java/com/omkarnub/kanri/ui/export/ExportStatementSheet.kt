@@ -198,7 +198,7 @@ fun ExportStatementSheet(
                 KanriGlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    level = GlassLevel.Blur
+                    level = GlassLevel.Flat
                 ) {
                     Column(
                         modifier = Modifier
@@ -291,7 +291,7 @@ fun ExportStatementSheet(
                 KanriGlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    level = GlassLevel.Blur
+                    level = GlassLevel.Flat
                 ) {
                     Text(
                         text = errorMessage ?: "",
@@ -447,7 +447,7 @@ fun ExportStatementSheet(
             KanriGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                level = GlassLevel.Blur
+                level = GlassLevel.Flat
             ) {
                 Column(
                     modifier = Modifier

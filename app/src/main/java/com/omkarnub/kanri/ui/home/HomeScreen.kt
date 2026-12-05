@@ -654,6 +654,7 @@ fun HomeScreen(
                     streakState = state.streakState,
                     lastCelebratedMilestone = state.lastCelebratedMilestone,
                     onMilestoneCelebrated = { milestone -> viewModel.setLastCelebratedMilestone(milestone) },
+                    onUpdateDailyLimit = { newLimit -> viewModel.setDailyStreakLimit(newLimit) },
                     modifier = Modifier.graphicsLayer {
                         alpha = streakEntrance.value
                         translationY = (1f - streakEntrance.value) * 32.dp.toPx()

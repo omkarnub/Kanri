@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -72,6 +73,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Widgets
+import com.omkarnub.kanri.ui.common.CategoryIcon
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -210,6 +212,8 @@ fun SettingsScreen(
     // -------------------------------------------------------------------------
     // Sub-Screen & Dialog States
     // -------------------------------------------------------------------------
+    var showPaymentAppRouting by remember { mutableStateOf(false) }
+    var showMoreCustomization by remember { mutableStateOf(false) }
     var showThemeSettingsScreen by rememberSaveable { mutableStateOf(false) }
     var showGlassCustomizerScreen by rememberSaveable { mutableStateOf(false) }
     var showMerchantRulesScreen by rememberSaveable { mutableStateOf(false) }
@@ -939,6 +943,7 @@ fun SettingsScreen(
                 )
             }
             SettingsSubScreen.ROOT -> {
+    BackHandler(enabled = showMoreCustomization) { showMoreCustomization = false }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = if (tokens != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -946,7 +951,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Settings",
+                        text = if (showMoreCustomization) "More Customisation" else "Settings",
                         fontFamily = GoogleSansFlex,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 20.sp,
@@ -954,7 +959,7 @@ fun SettingsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (showMoreCustomization) showMoreCustomization = false else onBack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
@@ -977,329 +982,450 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // =================================================================
-            // 1. CUSTOMISATION
-            // =================================================================
-            SettingsGroup(title = "CUSTOMISATION") {
-                val themeLabel = when (currentThemeMode) {
-                    ThemeMode.MATERIAL_YOU -> "Material You"
-                    ThemeMode.LIGHT -> "Light Theme"
-                    ThemeMode.DARK -> "Dark Theme"
-                    ThemeMode.AMOLED -> "AMOLED Black"
-                    ThemeMode.GLASS -> "Glass (${currentGlassBg.displayName})"
-                }
-                SettingsRow(
-                    title = "Appearance",
-                    subtitle = themeLabel,
-                    icon = Icons.Default.ColorLens,
-                    onClick = {
-                        haptics.click()
-                        showThemeSettingsScreen = true
+            if (!showMoreCustomization) {
+                // =================================================================
+                // TIER 1: CALM, EVERYDAY ESSENTIALS (Non-tech-savvy friendly)
+                // =================================================================
+                SettingsGroup(title = "ESSENTIALS") {
+                    val themeLabel = when (currentThemeMode) {
+                        ThemeMode.MATERIAL_YOU -> "Material You"
+                        ThemeMode.LIGHT -> "Light Theme"
+                        ThemeMode.DARK -> "Dark Theme"
+                        ThemeMode.AMOLED -> "AMOLED Black"
+                        ThemeMode.GLASS -> "Glass (${currentGlassBg.displayName})"
                     }
-                )
+                    SettingsRow(
+                        title = "Appearance",
+                        subtitle = themeLabel,
+                        icon = Icons.Default.ColorLens,
+                        onClick = {
+                            haptics.click()
+                            showThemeSettingsScreen = true
+                        }
+                    )
 
-                SettingsDivider()
+                    SettingsDivider()
 
-                // Home Screen Widgets & 1:1 Previews
-                SettingsRow(
-                    title = "Widgets",
-                    subtitle = "Pixel DotTiles • 12 Interactive Widgets",
-                    icon = Icons.Default.Widgets,
-                    trailing = {
-                        Text(
-                            text = "⠶ Pixel DotTiles",
-                            fontFamily = GoogleSansFlex,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    onClick = {
-                        haptics.click()
-                        showWidgetsScreen = true
-                    }
-                )
+                    val currencyFlag = if (currentCurrency.flag.isNotBlank()) "${currentCurrency.flag} " else ""
+                    SettingsRow(
+                        title = "Currency",
+                        subtitle = "$currencyFlag${currentCurrency.displayName} (${currentCurrency.symbol} ${currentCurrency.code})",
+                        icon = Icons.Default.Paid,
+                        onClick = { showCurrencyDialog = true }
+                    )
 
-                SettingsDivider()
+                    SettingsDivider()
 
-                // App Launcher Icon
-                SettingsRow(
-                    title = "App Launcher Icon",
-                    subtitle = "Currently using ${currentIconStyle.label} icon",
-                    icon = Icons.Default.AutoAwesome,
-                    trailing = {
-                        Text(
-                            text = currentIconStyle.label,
-                            fontFamily = GoogleSansFlex,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    onClick = {
-                        val nextStyle = if (currentIconStyle == AppIconStyle.DARK) AppIconStyle.LIGHT else AppIconStyle.DARK
-                        pendingIconStyle = nextStyle
-                        showIconRestartDialog = true
-                    }
-                )
-            }
+                    SettingsRow(
+                        title = "Cash Balance",
+                        subtitle = CurrencyUtils.formatCurrency(balances?.cash ?: 0.0),
+                        icon = Icons.Default.Payments,
+                        trailing = {
+                            Text(
+                                text = "Adjust",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = { walletToCorrect = "CASH" }
+                    )
 
-            // =================================================================
-            // 2. WALLETS & CURRENCY
-            // =================================================================
-            SettingsGroup(title = "WALLETS & CURRENCY") {
-                // Primary Currency
-                val currencyFlag = if (currentCurrency.flag.isNotBlank()) "${currentCurrency.flag} " else ""
-                SettingsRow(
-                    title = "Primary Currency",
-                    subtitle = "$currencyFlag${currentCurrency.displayName} (${currentCurrency.symbol} ${currentCurrency.code})",
-                    icon = Icons.Default.Paid,
-                    onClick = { showCurrencyDialog = true }
-                )
+                    SettingsDivider()
 
-                SettingsDivider()
-
-                // Budget Cycle Start Day
-                val cycleSubtitle = if (budgetCycleStartDay == 1) {
-                    "Day 1 of month (Calendar Cycle)"
-                } else {
-                    "Day $budgetCycleStartDay of every month (Salary Cycle)"
-                }
-                SettingsRow(
-                    title = "Budget Cycle Start Day",
-                    subtitle = cycleSubtitle,
-                    icon = Icons.Default.CalendarToday,
-                    onClick = { showBudgetCycleDialog = true }
-                )
-
-                SettingsDivider()
-
-                // Cash Balance
-                SettingsRow(
-                    title = "Cash Balance",
-                    subtitle = CurrencyUtils.formatCurrency(balances?.cash ?: 0.0),
-                    icon = Icons.Default.Payments,
-                    trailing = {
-                        Text(
-                            text = "Correct",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    onClick = { walletToCorrect = "CASH" }
-                )
-
-                SettingsDivider()
-
-                // Online Balance
-                SettingsRow(
-                    title = "Online / Bank Balance",
-                    subtitle = CurrencyUtils.formatCurrency(balances?.online ?: 0.0),
-                    icon = Icons.Default.AccountBalance,
-                    trailing = {
-                        Text(
-                            text = "Correct",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    onClick = { walletToCorrect = "ONLINE" }
-                )
-
-                SettingsDivider()
-
-                // ATM Withdrawal Flow
-                SettingsRow(
-                    title = "ATM Withdrawal Flow",
-                    subtitle = if (atmMode == AtmWithdrawalMode.SPENDING) "Treated as Spending (Expense)" else "Treated as Internal Transfer (Bank to Cash)",
-                    icon = Icons.Default.AccountBalanceWallet,
-                    trailing = {
-                        Text(
-                            text = if (atmMode == AtmWithdrawalMode.SPENDING) "Spending" else "Transfer",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    onClick = {
-                        val next = if (atmMode == AtmWithdrawalMode.SPENDING) AtmWithdrawalMode.TRANSFER else AtmWithdrawalMode.SPENDING
-                        walletPrefs.atmWithdrawalMode = next
-                        haptics.click()
-                        Toast.makeText(context, "ATM mode: ${next.name}", Toast.LENGTH_SHORT).show()
-                    }
-                )
-
-                SettingsDivider()
-
-                // Setup / Reconfigure Wallets
-                SettingsRow(
-                    title = "Reconfigure Wallets",
-                    subtitle = "Set opening cash & online balances",
-                    icon = Icons.Default.Edit,
-                    onClick = { showWalletSetupDialog = true }
-                )
-            }
-
-            // =================================================================
-            // 3. SECURITY & PRIVACY
-            // =================================================================
-            SettingsGroup(title = "SECURITY & PRIVACY") {
-                // App Lock Switch
-                SettingsSwitchRow(
-                    title = "Biometric / Device PIN Lock",
-                    subtitle = "Require biometric verification when launching Kanri",
-                    icon = Icons.Default.Lock,
-                    checked = isLockEnabled,
-                    onCheckedChange = { enabled ->
-                        securityPrefs.isLockEnabled = enabled
-                        isLockEnabled = enabled
-                    }
-                )
-
-                SettingsDivider()
-
-                // Hide Balances (Privacy Mask)
-                SettingsSwitchRow(
-                    title = "Hide Balances",
-                    subtitle = "Obfuscate wallet balances until tapped or revealed",
-                    icon = if (isBalanceSpoilerEnabled) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    checked = isBalanceSpoilerEnabled,
-                    onCheckedChange = { walletPrefs.isBalanceSpoilerEnabled = it }
-                )
-
-                SettingsDivider()
-
-                // Privacy Policy
-                SettingsRow(
-                    title = "Privacy Policy",
-                    subtitle = "Zero tracking & 100% offline-first architecture",
-                    icon = Icons.Default.Policy,
-                    onClick = { showPrivacyPolicyDialog = true }
-                )
-            }
-
-            // =================================================================
-            // 4. RULES & CATEGORIES
-            // =================================================================
-            SettingsGroup(title = "RULES & CATEGORIES") {
-                // Smart Merchant Rules
-                SettingsRow(
-                    title = "Smart Merchant Rules",
-                    subtitle = "${merchantRules.size} merchant category mappings active",
-                    icon = Icons.Default.AutoFixHigh,
-                    onClick = { showMerchantRulesScreen = true }
-                )
-
-                SettingsDivider()
-
-                // Edit Category Order (Which category shows first and last)
-                SettingsRow(
-                    title = "Edit Category Order",
-                    subtitle = "Customize which categories show first and last across the app",
-                    icon = Icons.Default.SwapVert,
-                    onClick = { showCategoryReorderSheet = true }
-                )
-
-                SettingsDivider()
-
-                // Custom Categories Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Custom Categories",
-                            fontFamily = GoogleSansFlex,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.5.sp,
-                            color = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${customCategories.size} custom categories created",
-                            fontSize = 12.sp,
-                            color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Button(
-                        onClick = { showCreateCategoryDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add", fontSize = 12.sp)
-                    }
+                    SettingsRow(
+                        title = "Online / Bank Balance",
+                        subtitle = CurrencyUtils.formatCurrency(balances?.online ?: 0.0),
+                        icon = Icons.Default.AccountBalance,
+                        trailing = {
+                            Text(
+                                text = "Adjust",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = { walletToCorrect = "ONLINE" }
+                    )
                 }
 
-                if (customCategories.isEmpty()) {
-                    Box(
+                SettingsGroup(title = "SECURITY & PRIVACY") {
+                    SettingsSwitchRow(
+                        title = "App Lock (Fingerprint / PIN)",
+                        subtitle = "Require verification when opening Kanri",
+                        icon = Icons.Default.Lock,
+                        checked = isLockEnabled,
+                        onCheckedChange = { enabled ->
+                            securityPrefs.isLockEnabled = enabled
+                            isLockEnabled = enabled
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsSwitchRow(
+                        title = "Hide Balances",
+                        subtitle = "Blur wallet amounts until you tap to reveal",
+                        icon = if (isBalanceSpoilerEnabled) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        checked = isBalanceSpoilerEnabled,
+                        onCheckedChange = { walletPrefs.isBalanceSpoilerEnabled = it }
+                    )
+                }
+
+                SettingsGroup(title = "BACKUP & EXPORT") {
+                    SettingsRow(
+                        title = "Export Statement (PDF / CSV)",
+                        subtitle = "Download your monthly or custom spending report",
+                        icon = Icons.Default.FileDownload,
+                        onClick = { showExportStatementSheet = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Save Offline Backup",
+                        subtitle = "Export an encrypted backup file to your phone",
+                        icon = Icons.Default.CloudUpload,
+                        onClick = {
+                            exportPassphraseInput = ""
+                            showExportBackupDialog = true
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Restore Backup",
+                        subtitle = "Import transactions & settings from a backup file",
+                        icon = Icons.Default.CloudDownload,
+                        onClick = {
+                            importDataLauncher.launch(arrayOf("application/json", "*/*"))
+                        }
+                    )
+                }
+
+                SettingsGroup(title = "ADVANCED") {
+                    SettingsRow(
+                        title = "More Customisation & Advanced",
+                        subtitle = "Widgets, app icons, UPI app routing, rules, categories & diagnostics",
+                        icon = Icons.Default.Tune,
+                        trailing = {
+                            Text(
+                                text = "Open",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            haptics.click()
+                            showMoreCustomization = true
+                        }
+                    )
+                }
+
+                SettingsGroup(title = "ABOUT & SUPPORT") {
+                    SettingsRow(
+                        title = "Kanri Version",
+                        subtitle = "v${BuildConfig.VERSION_NAME}",
+                        icon = Icons.Default.Info,
+                        trailing = {
+                            if (isCheckingForUpdates) {
+                                Text(
+                                    text = "Checking...",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Text(
+                                    text = "Check Updates",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        onClick = {
+                            if (!isCheckingForUpdates) {
+                                isCheckingForUpdates = true
+                                scope.launch {
+                                    try {
+                                        val info = appUpdateManager.checkForUpdate().getOrNull()
+                                        if (info != null) activeUpdateDialogInfo = info
+                                        else Toast.makeText(context, "You are on the latest version", Toast.LENGTH_SHORT).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Update check failed", Toast.LENGTH_SHORT).show()
+                                    } finally {
+                                        isCheckingForUpdates = false
+                                    }
+                                }
+                            }
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Privacy Policy",
+                        subtitle = "100% offline-first with zero tracking",
+                        icon = Icons.Default.Policy,
+                        onClick = { showPrivacyPolicyDialog = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Suggest a Feature",
+                        subtitle = "Share ideas directly with the developer",
+                        icon = Icons.Default.Lightbulb,
+                        onClick = { showSuggestFeatureDialog = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Contact Support",
+                        subtitle = "Send a question or feedback by email",
+                        icon = Icons.Default.Email,
+                        onClick = { showContactDialog = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = stringResource(R.string.buy_me_coffee_title),
+                        subtitle = stringResource(R.string.buy_me_coffee_subtitle),
+                        icon = Icons.Default.LocalCafe,
+                        onClick = { showBuyMeCoffeeSheet = true }
+                    )
+                }
+            } else {
+                // =================================================================
+                // TIER 2: MORE CUSTOMISATION & ADVANCED
+                // =================================================================
+                SettingsGroup(title = "VISUAL & WIDGETS") {
+                    SettingsRow(
+                        title = "Home Screen Widgets",
+                        subtitle = "Pixel DotTiles • 12 Interactive Widgets",
+                        icon = Icons.Default.Widgets,
+                        trailing = {
+                            Text(
+                                text = "⠶ Pixel DotTiles",
+                                fontFamily = GoogleSansFlex,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            haptics.click()
+                            showWidgetsScreen = true
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "App Launcher Icon",
+                        subtitle = "Currently using ${currentIconStyle.label} icon",
+                        icon = Icons.Default.AutoAwesome,
+                        trailing = {
+                            Text(
+                                text = currentIconStyle.label,
+                                fontFamily = GoogleSansFlex,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            val nextStyle = if (currentIconStyle == AppIconStyle.DARK) AppIconStyle.LIGHT else AppIconStyle.DARK
+                            pendingIconStyle = nextStyle
+                            showIconRestartDialog = true
+                        }
+                    )
+                }
+
+                SettingsGroup(title = "AUTOMATION & ROUTING") {
+                    SettingsRow(
+                        title = "Payment Apps & Routing",
+                        subtitle = "Choose which UPI apps to detect & map to accounts",
+                        icon = Icons.Default.AccountBalance,
+                        onClick = { showPaymentAppRouting = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Auto-Categorize Merchants",
+                        subtitle = "${merchantRules.size} smart merchant rules active",
+                        icon = Icons.Default.AutoFixHigh,
+                        onClick = { showMerchantRulesScreen = true }
+                    )
+
+                    SettingsDivider()
+
+                    val cycleSubtitle = if (budgetCycleStartDay == 1) {
+                        "Day 1 of month (Calendar Cycle)"
+                    } else {
+                        "Day $budgetCycleStartDay of every month (Salary Cycle)"
+                    }
+                    SettingsRow(
+                        title = "Budget Cycle Start Day",
+                        subtitle = cycleSubtitle,
+                        icon = Icons.Default.CalendarToday,
+                        onClick = { showBudgetCycleDialog = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "ATM Withdrawal Flow",
+                        subtitle = if (atmMode == AtmWithdrawalMode.SPENDING) "Treated as Spending (Expense)" else "Treated as Internal Transfer (Bank to Cash)",
+                        icon = Icons.Default.AccountBalanceWallet,
+                        trailing = {
+                            Text(
+                                text = if (atmMode == AtmWithdrawalMode.SPENDING) "Spending" else "Transfer",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            val next = if (atmMode == AtmWithdrawalMode.SPENDING) AtmWithdrawalMode.TRANSFER else AtmWithdrawalMode.SPENDING
+                            walletPrefs.atmWithdrawalMode = next
+                            haptics.click()
+                            Toast.makeText(context, "ATM mode: ${next.name}", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Reconfigure Wallets",
+                        subtitle = "Reset opening Cash & Online balances",
+                        icon = Icons.Default.Edit,
+                        onClick = { showWalletSetupDialog = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsSwitchRow(
+                        title = "Monthly Automated Statement",
+                        subtitle = "Automatically compile statement on the 1st of each month",
+                        icon = Icons.Default.Refresh,
+                        checked = isAutoMonthly,
+                        onCheckedChange = { checked ->
+                            val newSched = if (checked) ExportScheduler.ExportSchedule.MONTHLY else ExportScheduler.ExportSchedule.OFF
+                            ExportScheduler.setSchedule(context, newSched)
+                            Toast.makeText(context, if (checked) "Monthly automated statement scheduled" else "Automated statement disabled", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+
+                SettingsGroup(title = "CATEGORIES") {
+                    SettingsRow(
+                        title = "Edit Category Order",
+                        subtitle = "Choose which categories appear first and last",
+                        icon = Icons.Default.SwapVert,
+                        onClick = { showCategoryReorderSheet = true }
+                    )
+
+                    SettingsDivider()
+
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.CenterStart
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Default categories are active. Tap Add to create custom tags.",
-                            fontSize = 12.sp,
-                            color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Custom Categories",
+                                fontFamily = GoogleSansFlex,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.5.sp,
+                                color = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${customCategories.size} custom categories created",
+                                fontSize = 12.sp,
+                                color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Button(
+                            onClick = { showCreateCategoryDialog = true },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add", fontSize = 12.sp)
+                        }
                     }
-                } else {
-                    customCategories.forEach { cat ->
-                        SettingsDivider()
-                        Row(
+
+                    if (customCategories.isEmpty()) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            contentAlignment = Alignment.CenterStart
                         ) {
+                            Text(
+                                text = "Default categories are active. Tap Add to create custom tags.",
+                                fontSize = 12.sp,
+                                color = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        customCategories.forEach { cat ->
+                            SettingsDivider()
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(text = cat.iconName, fontSize = 16.sp)
-                                    }
-                                }
+                                CategoryIcon(
+                                    categoryName = cat.name,
+                                    iconName = cat.iconName,
+                                    tint = tokens?.textPrimary ?: MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = cat.name,
-                                    fontSize = 14.sp,
                                     fontFamily = GoogleSansFlex,
                                     fontWeight = FontWeight.Medium,
-                                    color = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface
+                                    fontSize = 14.sp,
+                                    color = tokens?.textPrimary ?: MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                IconButton(onClick = { categoryToEdit = cat }) {
+                                IconButton(
+                                    onClick = {
+                                        categoryToEdit = cat
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
-                                        contentDescription = "Edit",
+                                        contentDescription = "Edit ${cat.name}",
                                         tint = tokens?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                IconButton(onClick = { categoryToDelete = cat }) {
+                                IconButton(
+                                    onClick = { categoryToDelete = cat },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
-                                        contentDescription = "Delete",
+                                        contentDescription = "Delete ${cat.name}",
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -1308,190 +1434,60 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
 
-            // =================================================================
-            // 5. PERMISSIONS & SYSTEM DETECTION
-            // =================================================================
-            SettingsGroup(title = "PERMISSIONS & DETECTION") {
-                Box(modifier = Modifier.padding(16.dp)) {
-                    PermissionsStatusOverview(context = context)
+                SettingsGroup(title = "SYSTEM & DIAGNOSTICS") {
+                    Box(modifier = Modifier.padding(16.dp)) {
+                        PermissionsStatusOverview(context = context)
+                    }
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "App Health & Crash Logs",
+                        subtitle = "Inspect recorded error logs and tracking diagnostics",
+                        icon = Icons.Default.BugReport,
+                        onClick = { showCrashLogsDialog = true }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Replay Intro Walkthrough",
+                        subtitle = "Restart the onboarding slides and feature tour",
+                        icon = Icons.Default.Replay,
+                        onClick = onReplayOnboarding
+                    )
                 }
-            }
 
-            // =================================================================
-            // 6. DATA & BACKUP
-            // =================================================================
-            SettingsGroup(title = "DATA & BACKUP") {
-                // Generate Statement
-                SettingsRow(
-                    title = "Generate Statement (PDF / CSV)",
-                    subtitle = "Export detailed spending report with category breakdowns",
-                    icon = Icons.Default.FileDownload,
-                    onClick = { showExportStatementSheet = true }
-                )
+                SettingsGroup(title = "DANGER ZONE", titleColor = MaterialTheme.colorScheme.error) {
+                    SettingsRow(
+                        title = "Reset Opening Balances",
+                        subtitle = "Clear Cash & Online opening balances without deleting transactions",
+                        icon = Icons.Default.Refresh,
+                        iconTint = MaterialTheme.colorScheme.error,
+                        onClick = { showResetWalletsDialog = true }
+                    )
 
-                SettingsDivider()
+                    SettingsDivider()
 
-                // Export Offline Backup
-                SettingsRow(
-                    title = "Export Offline Backup",
-                    subtitle = "Save an encrypted JSON backup file directly to your device",
-                    icon = Icons.Default.CloudUpload,
-                    onClick = {
-                        exportPassphraseInput = ""
-                        showExportBackupDialog = true
-                    }
-                )
+                    SettingsRow(
+                        title = "Terminate App Process",
+                        subtitle = "Force close Kanri background process immediately",
+                        icon = Icons.Default.PowerSettingsNew,
+                        iconTint = MaterialTheme.colorScheme.error,
+                        onClick = { showKillAppDialog = true }
+                    )
 
-                SettingsDivider()
+                    SettingsDivider()
 
-                // Restore Offline Backup
-                SettingsRow(
-                    title = "Restore Backup File",
-                    subtitle = "Restore database and categories from an existing backup file",
-                    icon = Icons.Default.CloudDownload,
-                    onClick = {
-                        importDataLauncher.launch(arrayOf("application/json", "*/*"))
-                    }
-                )
-
-                SettingsDivider()
-
-                // Monthly Automated Statement
-                SettingsSwitchRow(
-                    title = "Monthly Automated Statement",
-                    subtitle = "Automatically compile financial statement on the 1st of each month",
-                    icon = Icons.Default.Refresh,
-                    checked = isAutoMonthly,
-                    onCheckedChange = { checked ->
-                        val newSched = if (checked) ExportScheduler.ExportSchedule.MONTHLY else ExportScheduler.ExportSchedule.OFF
-                        ExportScheduler.setSchedule(context, newSched)
-                        Toast.makeText(context, if (checked) "Monthly automated statement scheduled" else "Automated statement disabled", Toast.LENGTH_SHORT).show()
-                    }
-                )
-
-                SettingsDivider()
-
-                // Replay Intro Walkthrough
-                SettingsRow(
-                    title = "Replay Intro Walkthrough",
-                    subtitle = "Restart the onboarding slides and feature tour",
-                    icon = Icons.Default.Replay,
-                    onClick = onReplayOnboarding
-                )
-            }
-
-            // =================================================================
-            // 7. ABOUT & SUPPORT
-            // =================================================================
-            SettingsGroup(title = "ABOUT & SUPPORT") {
-                SettingsRow(
-                    title = "Kanri Version",
-                    subtitle = "v${BuildConfig.VERSION_NAME} (Production Build)",
-                    icon = Icons.Default.Info,
-                    trailing = {
-                        if (isCheckingForUpdates) {
-                            Text(
-                                text = "Checking...",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        } else {
-                            Text(
-                                text = "Check Updates",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    },
-                    onClick = {
-                        if (!isCheckingForUpdates) {
-                            isCheckingForUpdates = true
-                            scope.launch {
-                                try {
-                                    val info = appUpdateManager.checkForUpdate().getOrNull()
-                                    if (info != null) activeUpdateDialogInfo = info
-                                    else Toast.makeText(context, "You are on the latest version", Toast.LENGTH_SHORT).show()
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "Update check failed", Toast.LENGTH_SHORT).show()
-                                } finally {
-                                    isCheckingForUpdates = false
-                                }
-                            }
-                        }
-                    }
-                )
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title = "App Health & Crash Logs",
-                    subtitle = "Inspect recorded error logs and system health diagnostics",
-                    icon = Icons.Default.BugReport,
-                    onClick = { showCrashLogsDialog = true }
-                )
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title = "Suggest a Feature",
-                    subtitle = "Share your ideas and feature requests directly",
-                    icon = Icons.Default.Lightbulb,
-                    onClick = { showSuggestFeatureDialog = true }
-                )
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title = "Contact Support",
-                    subtitle = "Send developer an email query or feedback",
-                    icon = Icons.Default.Email,
-                    onClick = { showContactDialog = true }
-                )
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title = stringResource(R.string.buy_me_coffee_title),
-                    subtitle = stringResource(R.string.buy_me_coffee_subtitle),
-                    icon = Icons.Default.LocalCafe,
-                    onClick = { showBuyMeCoffeeSheet = true }
-                )
-            }
-
-            // =================================================================
-            // 8. DANGER ZONE
-            // =================================================================
-            SettingsGroup(title = "DANGER ZONE", titleColor = MaterialTheme.colorScheme.error) {
-                SettingsRow(
-                    title = "Reset Opening Balances",
-                    subtitle = "Clear Cash & Online opening balances without deleting transactions",
-                    icon = Icons.Default.Refresh,
-                    iconTint = MaterialTheme.colorScheme.error,
-                    onClick = { showResetWalletsDialog = true }
-                )
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title = "Terminate App Process",
-                    subtitle = "Force close Kanri background process immediately",
-                    icon = Icons.Default.PowerSettingsNew,
-                    iconTint = MaterialTheme.colorScheme.error,
-                    onClick = { showKillAppDialog = true }
-                )
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title = "Reset Entire App",
-                    subtitle = "Permanently wipe database and all user settings",
-                    icon = Icons.Default.DeleteForever,
-                    iconTint = MaterialTheme.colorScheme.error,
-                    onClick = { showResetDialog = true }
-                )
+                    SettingsRow(
+                        title = "Reset Entire App",
+                        subtitle = "Permanently wipe database and all user settings",
+                        icon = Icons.Default.DeleteForever,
+                        iconTint = MaterialTheme.colorScheme.error,
+                        onClick = { showResetDialog = true }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(100.dp))
@@ -1499,6 +1495,12 @@ fun SettingsScreen(
     }
             }
         }
+    }
+
+    if (showPaymentAppRouting) {
+        PaymentAppRoutingSheet(
+            onDismiss = { showPaymentAppRouting = false }
+        )
     }
 }
 

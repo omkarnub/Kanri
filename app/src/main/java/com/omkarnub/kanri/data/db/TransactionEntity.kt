@@ -17,7 +17,8 @@ import androidx.room.PrimaryKey
         Index(value = ["counterparty"]),
         Index(value = ["type", "timestamp"]),
         Index(value = ["ref_no"]),
-        Index(value = ["transfer_to_wallet"])
+        Index(value = ["transfer_to_wallet"]),
+        Index(value = ["account_id"])
     ]
 )
 data class TransactionEntity(
@@ -73,7 +74,13 @@ data class TransactionEntity(
     val wallet: String = "ONLINE",
 
     @ColumnInfo(name = "transfer_to_wallet")
-    val transferToWallet: String? = null
+    val transferToWallet: String? = null,
+
+    @ColumnInfo(name = "account_id")
+    val accountId: Long? = null,
+
+    @ColumnInfo(name = "transfer_to_account_id")
+    val transferToAccountId: Long? = null
 ) {
     val isTransfer: Boolean
         get() = transferToWallet != null

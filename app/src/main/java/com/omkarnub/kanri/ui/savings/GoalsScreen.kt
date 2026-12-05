@@ -103,6 +103,19 @@ fun GoalsScreen(
     val db = remember { KanriDatabase.getDatabase(context) }
     val goalsFlow = remember { db.savingsGoalDao().getAllGoals() }
     val goals by goalsFlow.collectAsState(initial = emptyList())
+    val bankAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsState(initial = emptyList())
+    val bankLabelMap = remember(bankAccounts) { bankAccounts.associate { it.id to it.displayLabel } }
+    val walletOptions = remember(bankAccounts) {
+        buildList {
+            add(null to "Unlinked")
+            add("CASH" to "Cash")
+            if (bankAccounts.isEmpty()) {
+                add("ONLINE" to "Online")
+            } else {
+                bankAccounts.forEach { acc -> add("BANK:${acc.id}" to acc.displayLabel) }
+            }
+        }
+    }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) } // 0: In Progress, 1: Completed, 2: All
     var selectedSort by remember { mutableStateOf(GoalSortOption.RECENT) }
@@ -569,6 +582,22 @@ fun GoalsScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        val walletBadge = com.omkarnub.kanri.data.savings.GoalWalletSyncHelper.formatWalletBadge(goal.linkedWalletId, bankLabelMap)
+                                        if (walletBadge != null) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                            ) {
+                                                Text(
+                                                    text = walletBadge,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    fontFamily = GoogleSansFlex,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
+                                            }
+                                        }
                                         AnimatedVisibility(
                                             visible = isFinished,
                                             enter = scaleIn(initialScale = 0.85f, animationSpec = KanriMotion.BouncySpring) +
@@ -692,32 +721,33 @@ fun GoalsScreen(
     if (showAddGoalDialog) {
         AddEditSavingsGoalDialog(
             goalToEdit = null,
+            walletOptions = walletOptions,
             onDismiss = { showAddGoalDialog = false },
-            onConfirm = { title, targetAmount, initialDeposit, iconKey, targetDate ->
+            onConfirm = { title, targetAmount, initialDeposit, iconKey, targetDate, linkedWalletId ->
                 scope.launch(Dispatchers.IO) {
                     val isDone = targetAmount > 0 && initialDeposit >= targetAmount
-                    val newGoalId = db.savingsGoalDao().insert(
-                        SavingsGoalEntity(
-                            title = title,
-                            targetAmount = targetAmount,
-                            currentAmount = initialDeposit,
-                            emoji = iconKey,
-                            colorHex = "#06D6A0",
-                            targetDate = targetDate,
-                            isCompleted = isDone
-                        )
+                    val newGoal = SavingsGoalEntity(
+                        title = title,
+                        targetAmount = targetAmount,
+                        currentAmount = 0.0,
+                        emoji = iconKey,
+                        colorHex = "#06D6A0",
+                        targetDate = targetDate,
+                        isCompleted = isDone,
+                        linkedWalletId = linkedWalletId
                     )
-                    // If initial deposit > 0, log it in contributions
+                    val newGoalId = db.savingsGoalDao().insert(newGoal)
                     if (initialDeposit > 0) {
-                        db.savingsGoalDao().insertContribution(
-                            SavingsGoalContributionEntity(
-                                goalId = newGoalId,
-                                amount = initialDeposit,
-                                timestamp = System.currentTimeMillis(),
-                                note = "Initial Deposit"
-                            )
+                        com.omkarnub.kanri.data.savings.GoalWalletSyncHelper.recordGoalAdjustment(
+                            db = db,
+                            goal = newGoal.copy(id = newGoalId),
+                            amount = initialDeposit,
+                            isDeposit = true,
+                            newTotal = initialDeposit,
+                            note = "Initial Deposit"
                         )
                     }
+                    com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context)
                 }
                 showAddGoalDialog = false
             }
@@ -728,8 +758,9 @@ fun GoalsScreen(
     goalToEdit?.let { target ->
         AddEditSavingsGoalDialog(
             goalToEdit = target,
+            walletOptions = walletOptions,
             onDismiss = { goalToEdit = null },
-            onConfirm = { title, targetAmount, currentSaved, iconKey, targetDate ->
+            onConfirm = { title, targetAmount, currentSaved, iconKey, targetDate, linkedWalletId ->
                 scope.launch(Dispatchers.IO) {
                     val isDone = targetAmount > 0 && currentSaved >= targetAmount
                     db.savingsGoalDao().update(
@@ -739,9 +770,11 @@ fun GoalsScreen(
                             currentAmount = currentSaved,
                             emoji = iconKey,
                             targetDate = targetDate,
-                            isCompleted = isDone
+                            isCompleted = isDone,
+                            linkedWalletId = linkedWalletId
                         )
                     )
+                    com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context)
                 }
                 goalToEdit = null
             }
@@ -760,23 +793,15 @@ fun GoalsScreen(
                     } else {
                         SavingsGoalCalculator.calculateWithdraw(target.currentAmount, amount)
                     }
-                    val isDone = target.targetAmount > 0 && newTotal >= target.targetAmount
-
-                    db.savingsGoalDao().updateProgress(
-                        id = target.id,
-                        newAmount = newTotal,
-                        isCompleted = isDone
+                    com.omkarnub.kanri.data.savings.GoalWalletSyncHelper.recordGoalAdjustment(
+                        db = db,
+                        goal = target,
+                        amount = amount,
+                        isDeposit = isDeposit,
+                        newTotal = newTotal,
+                        note = note
                     )
-
-                    // Record contribution entry
-                    db.savingsGoalDao().insertContribution(
-                        SavingsGoalContributionEntity(
-                            goalId = target.id,
-                            amount = if (isDeposit) amount else -amount,
-                            timestamp = System.currentTimeMillis(),
-                            note = note ?: if (isDeposit) "Deposit" else "Withdrawal"
-                        )
-                    )
+                    com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context)
                 }
                 adjustFundsGoal = null
             }

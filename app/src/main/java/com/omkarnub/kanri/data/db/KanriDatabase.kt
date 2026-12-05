@@ -29,9 +29,10 @@ import androidx.room.migration.Migration
         RecurringPaymentEntity::class,
         SavingsGoalEntity::class,
         SavingsGoalContributionEntity::class,
-        WalletBalanceEntity::class
+        WalletBalanceEntity::class,
+        BankAccountEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 abstract class KanriDatabase : RoomDatabase() {
@@ -43,6 +44,7 @@ abstract class KanriDatabase : RoomDatabase() {
     abstract fun lendingDao(): LendingDao
     abstract fun recurringPaymentDao(): RecurringPaymentDao
     abstract fun savingsGoalDao(): SavingsGoalDao
+    abstract fun bankAccountDao(): BankAccountDao
 
     companion object {
         @Volatile
@@ -157,6 +159,33 @@ abstract class KanriDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS bank_accounts (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        bank_name TEXT NOT NULL,
+                        account_mask TEXT NOT NULL,
+                        nickname TEXT,
+                        opening_balance REAL NOT NULL DEFAULT 0.0,
+                        opening_timestamp INTEGER NOT NULL,
+                        is_default INTEGER NOT NULL DEFAULT 0,
+                        color_hex TEXT NOT NULL DEFAULT '#3B82F6',
+                        is_archived INTEGER NOT NULL DEFAULT 0,
+                        is_confirmed INTEGER NOT NULL DEFAULT 1
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bank_accounts_bank_name_account_mask ON bank_accounts (bank_name, account_mask)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_accounts_is_confirmed_is_archived ON bank_accounts (is_confirmed, is_archived)")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN account_id INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN transfer_to_account_id INTEGER DEFAULT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_account_id ON transactions (account_id)")
+                db.execSQL("ALTER TABLE savings_goals ADD COLUMN linked_wallet_id TEXT DEFAULT NULL")
+            }
+        }
+
         val DEFAULT_CATEGORIES = listOf(
             CategoryEntity(name = "Auto / Taxi Fare", colorHex = "#F59E0B", iconName = "taxi", displayOrder = 1),
             CategoryEntity(name = "Food & Dining", colorHex = "#FF7043", iconName = "restaurant", displayOrder = 2),
@@ -196,7 +225,7 @@ abstract class KanriDatabase : RoomDatabase() {
                     KanriDatabase::class.java,
                     "kanri_database"
                 )
-                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
@@ -338,7 +367,7 @@ abstract class KanriDatabase : RoomDatabase() {
                     "kanri_database"
                 )
                     .openHelperFactory(factory)
-                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     .build()
 
                 encryptedDb.openHelper.writableDatabase.let { db ->
@@ -354,7 +383,8 @@ abstract class KanriDatabase : RoomDatabase() {
                         "recurring_payments",
                         "savings_goals",
                         "savings_goal_contributions",
-                        "wallet_balances"
+                        "wallet_balances",
+                        "bank_accounts"
                     )
                     for (table in tables) {
                         try {

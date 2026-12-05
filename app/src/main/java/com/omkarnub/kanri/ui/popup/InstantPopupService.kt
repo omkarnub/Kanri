@@ -205,11 +205,14 @@ class InstantPopupService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.CENTER
-            val isGlassTheme = ThemePreferences.getInstance(this@InstantPopupService).themeMode == ThemeMode.GLASS
-            if (isGlassTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            flags = flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            dimAmount = 0.26f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                com.omkarnub.kanri.ui.theme.GlassCapabilities.isCrossWindowBlurSupported(this@InstantPopupService)
+            ) {
                 flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                 val density = resources.displayMetrics.density
-                blurBehindRadius = (45 * density).toInt().coerceAtLeast(40)
+                blurBehindRadius = (34 * density).toInt().coerceIn(28, 120)
             }
         }
 

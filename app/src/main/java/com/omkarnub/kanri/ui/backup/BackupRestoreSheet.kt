@@ -1,4 +1,4 @@
-﻿package com.omkarnub.kanri.ui.backup
+package com.omkarnub.kanri.ui.backup
 
 import android.net.Uri
 import android.widget.Toast
@@ -181,7 +181,7 @@ fun BackupRestoreSheet(
                 KanriGlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    level = GlassLevel.Blur
+                    level = GlassLevel.Flat
                 ) {
                     Row(
                         modifier = Modifier
@@ -219,7 +219,7 @@ fun BackupRestoreSheet(
                 KanriGlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    level = GlassLevel.Blur
+                    level = GlassLevel.Flat
                 ) {
                     Row(
                         modifier = Modifier
@@ -247,7 +247,7 @@ fun BackupRestoreSheet(
             KanriGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                level = GlassLevel.Blur
+                level = GlassLevel.Flat
             ) {
                 Column(
                     modifier = Modifier
@@ -318,7 +318,7 @@ fun BackupRestoreSheet(
             KanriGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                level = GlassLevel.Blur
+                level = GlassLevel.Flat
             ) {
                 Column(
                     modifier = Modifier

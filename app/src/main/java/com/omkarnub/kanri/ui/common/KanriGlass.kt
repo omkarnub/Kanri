@@ -1054,7 +1054,12 @@ fun KanriModalBottomSheet(
                         dragHandle()
                     }
                 }
-                content()
+                CompositionLocalProvider(
+                    LocalBlurredBackdrop provides null,
+                    LocalHazeState provides null
+                ) {
+                    content()
+                }
             }
         }
     }
@@ -1201,7 +1206,12 @@ fun KanriGlassDialog(
                         } else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                     )
                 ) {
+                    CompositionLocalProvider(
+                    LocalBlurredBackdrop provides null,
+                    LocalHazeState provides null
+                ) {
                     content()
+                }
                 }
             }
         }

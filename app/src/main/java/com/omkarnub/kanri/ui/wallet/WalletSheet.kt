@@ -22,7 +22,23 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.omkarnub.kanri.data.db.BankAccountEntity
+import com.omkarnub.kanri.data.db.KanriDatabase
+import com.omkarnub.kanri.data.wallet.WalletBalanceCalculator
+import com.omkarnub.kanri.data.wallet.WalletPreferences
+import com.omkarnub.kanri.data.wallet.WalletTxnRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.data.wallet.WalletBalances
 import com.omkarnub.kanri.ui.common.AnimatedNumberText
+import com.omkarnub.kanri.ui.common.BankLogoIcon
 import com.omkarnub.kanri.ui.home.TransactionListItem
 import com.omkarnub.kanri.util.CurrencyUtils
 import com.omkarnub.kanri.ui.search.WalletFilter
@@ -77,6 +94,25 @@ fun WalletSheet(
 ) {
     val haptics = rememberKanriHaptics()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val db = remember { KanriDatabase.getDatabase(context) }
+    val walletPrefs = remember { WalletPreferences.getInstance(context) }
+    val isSpoilerEnabled by walletPrefs.isBalanceSpoilerEnabledFlow.collectAsState()
+    var isCashRevealed by remember(isSpoilerEnabled) { mutableStateOf(!isSpoilerEnabled) }
+    var isOnlineRevealed by remember(isSpoilerEnabled) { mutableStateOf(!isSpoilerEnabled) }
+    val confirmedAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsState(initial = emptyList())
+    val pendingAccounts by remember { db.bankAccountDao().observePendingAccounts() }.collectAsState(initial = emptyList())
+    val walletTxnRows = remember(recentTransactions) {
+        recentTransactions.map { item ->
+            val t = item.transaction
+            WalletTxnRow(t.id, t.type, t.amount, t.wallet, t.transferToWallet, t.timestamp, t.isDuplicate, t.accountId, t.transferToAccountId)
+        }
+    }
+    var showAddBankAccountDialog by remember { mutableStateOf(false) }
+    var editingBankAccount by remember { mutableStateOf<Pair<BankAccountEntity, Double>?>(null) }
+    val walletRepo = remember(context) { com.omkarnub.kanri.data.wallet.WalletRepository(context) }
 
     val tokens = LocalKanriGlass.current
     var showCorrectWalletPicker by remember { mutableStateOf(false) }
@@ -131,7 +167,7 @@ fun WalletSheet(
 
             // Total Hero Card
             KanriGlassCard(
-                level = GlassLevel.Blur,
+                level = GlassLevel.Flat,
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -164,7 +200,7 @@ fun WalletSheet(
             ) {
                 // Cash Card
                 KanriGlassCard(
-                    level = GlassLevel.Blur,
+                    level = GlassLevel.Flat,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -183,25 +219,38 @@ fun WalletSheet(
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = "Correct Cash",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { haptics.click(); isCashRevealed = !isCashRevealed },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isCashRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = if (isCashRevealed) "Hide cash balance" else "Reveal cash balance",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Correct Cash",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         AnimatedNumberText(
-                            text = CurrencyUtils.formatCurrency(balances.cash),
+                            text = if (isCashRevealed) CurrencyUtils.formatCurrency(balances.cash) else "••••••••",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (balances.cash < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface
+                            color = if (isCashRevealed && balances.cash < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
 
                 // Online Card
                 KanriGlassCard(
-                    level = GlassLevel.Blur,
+                    level = GlassLevel.Flat,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -220,24 +269,185 @@ fun WalletSheet(
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = "Correct Online",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { haptics.click(); isOnlineRevealed = !isOnlineRevealed },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isOnlineRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = if (isOnlineRevealed) "Hide online balance" else "Reveal online balance",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Correct Online",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         AnimatedNumberText(
-                            text = CurrencyUtils.formatCurrency(balances.online),
+                            text = if (isOnlineRevealed) CurrencyUtils.formatCurrency(balances.online) else "••••••••",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (balances.online < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface
+                            color = if (isOnlineRevealed && balances.online < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            // Pending Bank Account Discovery Banner (when a new account is detected in SMS)
+            if (pendingAccounts.isNotEmpty()) {
+                pendingAccounts.forEach { pending ->
+                    KanriGlassCard(
+                        level = GlassLevel.Flat,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            BankLogoIcon(bankName = pending.bankName, size = 32.dp)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "New account detected",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = pending.displayLabel,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = {
+                                    scope.launch(Dispatchers.IO) { db.bankAccountDao().deleteById(pending.id) }
+                                }) { Text("Dismiss") }
+                                TextButton(onClick = {
+                                    scope.launch(Dispatchers.IO) { db.bankAccountDao().confirmAccount(pending.id) }
+                                }) { Text("Add") }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Confirmed Bank Accounts Section
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "BANK ACCOUNTS (${confirmedAccounts.size})",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = { showAddBankAccountDialog = true }) {
+                    Icon(Icons.Default.Add, contentDescription = "Add bank account", modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add Account", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            if (confirmedAccounts.isNotEmpty()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(bottom = 12.dp)
+                ) {
+                    confirmedAccounts.forEach { acc ->
+                        var isAccRevealed by remember(acc.id, isOnlineRevealed) { mutableStateOf(isOnlineRevealed) }
+                        val accBalance = remember(acc, walletTxnRows) {
+                            WalletBalanceCalculator.bankAccountBalance(
+                                accountId = acc.id,
+                                openingAmount = acc.openingBalance,
+                                openingTimestamp = acc.openingTimestamp,
+                                transactions = walletTxnRows
+                            )
+                        }
+                        KanriGlassCard(
+                            level = GlassLevel.Flat,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                haptics.click()
+                                editingBankAccount = acc to accBalance
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BankLogoIcon(bankName = acc.bankName, size = 32.dp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = acc.displayLabel,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (acc.accountMask.isNotBlank() && !acc.nickname.isNullOrBlank()) {
+                                        Text(
+                                            text = "${acc.bankName} ${acc.accountMask}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = if (isAccRevealed) CurrencyUtils.formatCurrency(accBalance) else "••••••",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isAccRevealed && accBalance < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    IconButton(
+                                        onClick = { haptics.click(); isAccRevealed = !isAccRevealed },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isAccRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                            contentDescription = "Toggle ${acc.displayLabel} balance",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            haptics.click()
+                                            editingBankAccount = acc to accBalance
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Tune,
+                                            contentDescription = "Edit ${acc.displayLabel} balance",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             // Action Buttons Row: Correct Balance, Move Money, Edit Openings
             Row(
@@ -370,7 +580,7 @@ fun WalletSheet(
             // Recent 5 transactions
             if (recentTransactions.isEmpty()) {
                 KanriGlassCard(
-                    level = GlassLevel.Blur,
+                    level = GlassLevel.Flat,
                     shape = RoundedCornerShape(tokens?.cornerRadius ?: 18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -389,7 +599,7 @@ fun WalletSheet(
                 }
             } else {
                 KanriGlassCard(
-                    level = GlassLevel.Blur,
+                    level = GlassLevel.Flat,
                     shape = RoundedCornerShape(tokens?.cornerRadius ?: 18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -472,5 +682,186 @@ fun WalletSheet(
                 }
             }
         }
+    }
+
+    if (showAddBankAccountDialog) {
+        var bankNameInput by remember { mutableStateOf("") }
+        var maskInput by remember { mutableStateOf("") }
+        var openingInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddBankAccountDialog = false },
+            title = { Text("Add Bank Account") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = bankNameInput,
+                        onValueChange = { bankNameInput = it },
+                        label = { Text("Bank name (e.g. HDFC Bank)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = maskInput,
+                        onValueChange = { maskInput = it.filter { ch -> ch.isDigit() }.take(4) },
+                        label = { Text("Last 4 digits (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = openingInput,
+                        onValueChange = { openingInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Opening balance (${CurrencyUtils.getCurrencySymbol()})") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = bankNameInput.isNotBlank(),
+                    onClick = {
+                        val mask = if (maskInput.isNotBlank()) "••$maskInput" else ""
+                        val opening = openingInput.toDoubleOrNull() ?: 0.0
+                        scope.launch(Dispatchers.IO) {
+                            val isFirst = db.bankAccountDao().getConfirmedCount() == 0
+                            db.bankAccountDao().insert(
+                                BankAccountEntity(
+                                    bankName = bankNameInput.trim(),
+                                    accountMask = mask,
+                                    openingBalance = opening,
+                                    isDefault = isFirst,
+                                    isConfirmed = true
+                                )
+                            )
+                        }
+                        showAddBankAccountDialog = false
+                    }
+                ) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddBankAccountDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    editingBankAccount?.let { (targetAcc, currentAccBalance) ->
+        var desiredBalanceText by remember(targetAcc.id) {
+            mutableStateOf(
+                if (kotlin.math.abs(currentAccBalance - currentAccBalance.toLong()) < 0.005) {
+                    currentAccBalance.toLong().toString()
+                } else {
+                    String.format(java.util.Locale.US, "%.2f", currentAccBalance)
+                }
+            )
+        }
+        var nicknameInput by remember(targetAcc.id) { mutableStateOf(targetAcc.nickname ?: "") }
+        var maskInput by remember(targetAcc.id) { mutableStateOf(targetAcc.accountMask.filter { it.isDigit() }.takeLast(4)) }
+        var makeDefault by remember(targetAcc.id) { mutableStateOf(targetAcc.isDefault) }
+
+        AlertDialog(
+            onDismissRequest = { editingBankAccount = null },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BankLogoIcon(bankName = targetAcc.bankName, size = 28.dp)
+                    Text(targetAcc.displayLabel)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Adjusting balance reconciles the opening baseline without altering transaction history.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = desiredBalanceText,
+                        onValueChange = { raw ->
+                            val filtered = buildString {
+                                var hasDot = false
+                                raw.forEachIndexed { i, ch ->
+                                    when {
+                                        ch == '-' && i == 0 -> append(ch)
+                                        ch.isDigit() -> append(ch)
+                                        ch == '.' && !hasDot -> { hasDot = true; append(ch) }
+                                    }
+                                }
+                            }
+                            desiredBalanceText = filtered
+                        },
+                        label = { Text("Current balance (${CurrencyUtils.getCurrencySymbol()})") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = nicknameInput,
+                        onValueChange = { nicknameInput = it },
+                        label = { Text("Nickname (optional, e.g. Salary HDFC)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = maskInput,
+                        onValueChange = { maskInput = it.filter { ch -> ch.isDigit() }.take(4) },
+                        label = { Text("Last 4 digits (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!targetAcc.isDefault) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { makeDefault = !makeDefault }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Set as default online account",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (makeDefault) "Yes" else "No",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                walletRepo.archiveBankAccount(targetAcc.id)
+                            }
+                            editingBankAccount = null
+                        }
+                    ) {
+                        Text("Remove Bank Account", color = ExpenseRed)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsedBalance = desiredBalanceText.toDoubleOrNull()
+                        val cleanMask = if (maskInput.isNotBlank()) "••$maskInput" else ""
+                        val cleanNick = nicknameInput.trim().ifBlank { null }
+                        scope.launch(Dispatchers.IO) {
+                            db.bankAccountDao().updateAccountDetails(targetAcc.id, cleanNick, cleanMask)
+                            if (parsedBalance != null && parsedBalance.isFinite()) {
+                                walletRepo.correctBankAccountBalance(targetAcc.id, parsedBalance)
+                            }
+                            if (makeDefault && !targetAcc.isDefault) {
+                                walletRepo.setDefaultBankAccount(targetAcc.id)
+                            }
+                            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context)
+                        }
+                        editingBankAccount = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingBankAccount = null }) { Text("Cancel") }
+            }
+        )
     }
 }

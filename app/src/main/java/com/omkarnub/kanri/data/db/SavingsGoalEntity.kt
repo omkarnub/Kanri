@@ -28,5 +28,8 @@ data class SavingsGoalEntity(
     val emoji: String = "target",
 
     @ColumnInfo(name = "is_completed")
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
+
+    @ColumnInfo(name = "linked_wallet_id")
+    val linkedWalletId: String? = null
 )

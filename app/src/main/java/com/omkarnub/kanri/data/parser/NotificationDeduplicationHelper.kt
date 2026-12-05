@@ -1,5 +1,7 @@
 package com.omkarnub.kanri.data.parser
 
+import com.omkarnub.kanri.data.db.BankAccountDao
+import com.omkarnub.kanri.data.db.BankAccountEntity
 import com.omkarnub.kanri.data.db.CategoryDao
 import com.omkarnub.kanri.data.db.TransactionDao
 import com.omkarnub.kanri.data.db.TransactionEntity
@@ -7,7 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 sealed class DeduplicationResult {
-    data class Inserted(val id: Long, val entity: TransactionEntity) : DeduplicationResult()
+    data class Inserted(val id: Long, val entity: TransactionEntity, val newlyDiscoveredAccount: BankAccountEntity? = null) : DeduplicationResult()
     data class Enriched(val id: Long, val updatedCounterparty: String) : DeduplicationResult()
     data class SkippedDuplicate(val existingId: Long) : DeduplicationResult()
 }
@@ -36,7 +38,9 @@ object NotificationDeduplicationHelper {
         dao: TransactionDao,
         categoryDao: CategoryDao,
         parsed: ParsedTransaction,
-        atmMode: com.omkarnub.kanri.data.wallet.AtmWithdrawalMode = com.omkarnub.kanri.data.wallet.AtmWithdrawalMode.SPENDING
+        atmMode: com.omkarnub.kanri.data.wallet.AtmWithdrawalMode = com.omkarnub.kanri.data.wallet.AtmWithdrawalMode.SPENDING,
+        bankAccountDao: BankAccountDao? = null,
+        routeOverride: String? = null
     ): DeduplicationResult = ingestionMutex.withLock {
         // 1. Check exact ref_no if present
         if (!parsed.refNo.isNullOrBlank()) {
@@ -162,6 +166,68 @@ object NotificationDeduplicationHelper {
             else -> false to null
         }
 
+        // Multi-bank account resolution:
+        // - First-time setup (0 confirmed accounts): auto-add detected bank account as confirmed.
+        // - Existing accounts (>=1 confirmed): insert as pending discovery (isConfirmed = false) and notify user.
+        var finalWallet = resolvedWallet.wallet
+        var finalTransferToWallet = resolvedWallet.transferToWallet
+        var resolvedAccountId: Long? = null
+        var discoveredPendingAccount: BankAccountEntity? = null
+
+        val cleanRoute = routeOverride?.trim()?.uppercase()
+        when {
+            cleanRoute == "CASH" -> finalWallet = "CASH"
+            cleanRoute == "ONLINE" -> finalWallet = "ONLINE"
+            cleanRoute != null && cleanRoute.startsWith("BANK:") -> {
+                finalWallet = "ONLINE"
+                resolvedAccountId = cleanRoute.removePrefix("BANK:").toLongOrNull()
+            }
+            cleanRoute != null && cleanRoute.startsWith("GOAL:") -> {
+                finalWallet = "ONLINE"
+                finalTransferToWallet = cleanRoute
+            }
+        }
+        if (resolvedAccountId == null && bankAccountDao != null && finalWallet == "ONLINE" && !parsed.bank.isNullOrBlank()) {
+            val cleanBank = parsed.bank.trim()
+            val cleanMask = parsed.account?.trim() ?: ""
+            val existingAccount = bankAccountDao.findByBankAndMask(cleanBank, cleanMask)
+            if (existingAccount != null) {
+                if (existingAccount.isConfirmed && !existingAccount.isArchived) {
+                    resolvedAccountId = existingAccount.id
+                }
+            } else {
+                val confirmedCount = bankAccountDao.getConfirmedCount()
+                if (confirmedCount == 0) {
+                    // SMS Avl Bal is already post-transaction; set openingTimestamp = timestamp + 1ms when balance is present so this tx isn't applied twice
+                    val autoAccount = BankAccountEntity(
+                        bankName = cleanBank,
+                        accountMask = cleanMask,
+                        openingBalance = parsed.balance ?: 0.0,
+                        openingTimestamp = if (parsed.balance != null) parsed.timestamp + 1L else parsed.timestamp,
+                        isDefault = true,
+                        isConfirmed = true
+                    )
+                    val newAccId = bankAccountDao.insert(autoAccount)
+                    if (newAccId > 0L) {
+                        resolvedAccountId = newAccId
+                    }
+                } else {
+                    val pendingAccount = BankAccountEntity(
+                        bankName = cleanBank,
+                        accountMask = cleanMask,
+                        openingBalance = parsed.balance ?: 0.0,
+                        openingTimestamp = if (parsed.balance != null) parsed.timestamp + 1L else parsed.timestamp,
+                        isDefault = false,
+                        isConfirmed = false
+                    )
+                    val newAccId = bankAccountDao.insert(pendingAccount)
+                    if (newAccId > 0L) {
+                        discoveredPendingAccount = pendingAccount.copy(id = newAccId)
+                    }
+                }
+            }
+        }
+
         val entity = TransactionEntity(
             type = parsed.type.name,
             amount = parsed.amount,
@@ -175,12 +241,13 @@ object NotificationDeduplicationHelper {
             rawSms = parsed.rawText,
             needsReview = needsReview,
             reviewReason = reviewReason,
-            wallet = resolvedWallet.wallet,
-            transferToWallet = resolvedWallet.transferToWallet
+            wallet = finalWallet,
+            transferToWallet = finalTransferToWallet,
+            accountId = resolvedAccountId
         )
 
         val insertedId = dao.insert(entity)
-        DeduplicationResult.Inserted(insertedId, entity)
+        DeduplicationResult.Inserted(insertedId, entity, discoveredPendingAccount)
     }
 
     private fun shouldEnrich(existingCounterparty: String?, incomingCounterparty: String?): Boolean {

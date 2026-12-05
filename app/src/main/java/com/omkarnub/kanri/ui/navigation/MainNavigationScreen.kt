@@ -269,6 +269,38 @@ fun MainNavigationScreen(
         showHistoryScreen = false
     }
 
+    // 1. Close floating '+' menu first if open
+    BackHandler(enabled = currentDestination == MainNavDestination.Tabs && showAddExpenseIncomeSheet) {
+        showAddExpenseIncomeSheet = false
+    }
+
+    // 2. Return to Home tab instead of exiting when on Insights, Lend & Borrow, or Goals
+    BackHandler(
+        enabled = currentDestination == MainNavDestination.Tabs &&
+            !showAddExpenseIncomeSheet &&
+            !isInsightsSubScreenOpen &&
+            selectedTab != KanriTab.HOME
+    ) {
+        selectedTab = KanriTab.HOME
+    }
+
+    // 3. Double-back to exit when already on Home tab
+    var lastBackPressMillis by remember { mutableLongStateOf(0L) }
+    BackHandler(
+        enabled = currentDestination == MainNavDestination.Tabs &&
+            !showAddExpenseIncomeSheet &&
+            !isInsightsSubScreenOpen &&
+            selectedTab == KanriTab.HOME
+    ) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastBackPressMillis < 2_000L) {
+            (context as? android.app.Activity)?.finish()
+        } else {
+            lastBackPressMillis = now
+            android.widget.Toast.makeText(context, "Press back again to exit", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // Scoped HazeState strictly for blurring scrolling tab content behind KanriFloatingDock
     // and AddExpenseIncomePopup. In-content cards use LocalBlurredBackdrop (0 blur passes on scroll),
     // and separate-window dialogs use native SurfaceFlinger window blur (LocalHazeState = null).

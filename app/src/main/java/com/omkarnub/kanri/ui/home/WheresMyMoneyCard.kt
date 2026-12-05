@@ -2,7 +2,20 @@ package com.omkarnub.kanri.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
+import com.omkarnub.kanri.ui.common.BankLogoIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -75,8 +89,10 @@ fun ManageMoneyBalanceCard(
     val tokens = LocalKanriGlass.current
     val haptics = rememberKanriHaptics()
 
-    // Local reveal state: when spoiler is enabled, default to hidden (!isSpoilerEnabled)
-    var isRevealed by remember(isSpoilerEnabled) { mutableStateOf(!isSpoilerEnabled) }
+    // Independent reveal states for Cash and Online balances
+    var isCashRevealed by remember(isSpoilerEnabled) { mutableStateOf(!isSpoilerEnabled) }
+    var isOnlineRevealed by remember(isSpoilerEnabled) { mutableStateOf(!isSpoilerEnabled) }
+    val areAllRevealed = isCashRevealed && isOnlineRevealed
 
     val secondaryLabelColor = tokens?.textPrimary?.copy(alpha = 0.80f)
         ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
@@ -184,11 +200,9 @@ fun ManageMoneyBalanceCard(
         modifier = modifier
             .fillMaxWidth()
             .semantics {
-                contentDescription = if (isRevealed) {
-                    "Wallets. Cash: ${CurrencyUtils.formatCurrency(balances.cash)}, today: $cashFlowText. Online: ${CurrencyUtils.formatCurrency(balances.online)}, today: $onlineFlowText"
-                } else {
-                    "Wallets. Balances hidden. Tap eye icon to reveal."
-                }
+                val cashDesc = if (isCashRevealed) "${CurrencyUtils.formatCurrency(balances.cash)}, today: $cashFlowText" else "hidden"
+                val onlineDesc = if (isOnlineRevealed) "${CurrencyUtils.formatCurrency(balances.online)}, today: $onlineFlowText" else "hidden"
+                contentDescription = "Wallets. Cash: $cashDesc. Online: $onlineDesc." 
             },
         level = GlassLevel.Blur,
         shape = RoundedCornerShape(24.dp),
@@ -221,13 +235,15 @@ fun ManageMoneyBalanceCard(
                     IconButton(
                         onClick = {
                             haptics.click()
-                            isRevealed = !isRevealed
+                            val target = !areAllRevealed
+                            isCashRevealed = target
+                            isOnlineRevealed = target
                         },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            imageVector = if (isRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                            contentDescription = if (isRevealed) "Hide balances" else "Reveal balances",
+                            imageVector = if (areAllRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = if (areAllRevealed) "Hide all balances" else "Reveal all balances",
                             tint = secondaryLabelColor,
                             modifier = Modifier.size(18.dp)
                         )
@@ -267,12 +283,26 @@ fun ManageMoneyBalanceCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = secondaryLabelColor
                         )
+                        IconButton(
+                            onClick = {
+                                haptics.click()
+                                isCashRevealed = !isCashRevealed
+                            },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isCashRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = if (isCashRevealed) "Hide cash balance" else "Reveal cash balance",
+                                tint = secondaryLabelColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     BlurredBalanceAmount(
                         amount = balances.cash,
-                        isBlurred = !isRevealed,
-                        onReveal = { isRevealed = true },
+                        isBlurred = !isCashRevealed,
+                        onReveal = { isCashRevealed = !isCashRevealed },
                         horizontalAlignment = Alignment.Start
                     )
                     Spacer(modifier = Modifier.height(3.dp))
@@ -286,43 +316,174 @@ fun ManageMoneyBalanceCard(
                     )
                 }
 
-                // Online Balance
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.outline)
-                        )
-                        Text(
-                            text = "Online Balance",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = secondaryLabelColor
+                // Online Balance (3D Vertical Flipboard when multiple bank accounts exist)
+                val bankSlots = remember(balances.bankAccountSummaries, balances.online) {
+                    val list = balances.bankAccountSummaries
+                    if (list.size >= 2) {
+                        // Cycle through individual bank accounts + an "All Online" summary slot
+                        list.map { Triple(it.bankName as String?, it.displayLabel, it.balance) } +
+                            listOf(Triple(null, "All Online", balances.online))
+                    } else if (list.size == 1) {
+                        listOf(Triple(list[0].bankName as String?, list[0].displayLabel, balances.online))
+                    } else {
+                        listOf(Triple(null, "Online Balance", balances.online))
+                    }
+                }
+                var flipIndex by remember(bankSlots.size) { mutableIntStateOf(0) }
+                var flipDirection by remember { mutableIntStateOf(1) } // +1 swipe up (next), -1 swipe down (prev)
+                val safeIndex = flipIndex.coerceIn(0, (bankSlots.size - 1).coerceAtLeast(0))
+                val canFlip = bankSlots.size > 1
+
+                val flipGestureModifier = if (canFlip) {
+                    Modifier.pointerInput(bankSlots.size) {
+                        var accumulatedDy = 0f
+                        var flippedThisGesture = false
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                accumulatedDy = 0f
+                                flippedThisGesture = false
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                if (!flippedThisGesture) {
+                                    accumulatedDy += dragAmount
+                                    if (accumulatedDy < -28f) {
+                                        change.consume()
+                                        flippedThisGesture = true
+                                        flipDirection = 1
+                                        flipIndex = (flipIndex + 1) % bankSlots.size
+                                        haptics.tick()
+                                    } else if (accumulatedDy > 28f) {
+                                        change.consume()
+                                        flippedThisGesture = true
+                                        flipDirection = -1
+                                        flipIndex = (flipIndex - 1 + bankSlots.size) % bankSlots.size
+                                        haptics.tick()
+                                    }
+                                }
+                            }
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    BlurredBalanceAmount(
-                        amount = balances.online,
-                        isBlurred = !isRevealed,
-                        onReveal = { isRevealed = true },
-                        horizontalAlignment = Alignment.End
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = onlineFlowText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.5.sp
-                        ),
-                        color = onlineFlowColor
-                    )
+                } else Modifier
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(flipGestureModifier),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AnimatedContent(
+                        targetState = safeIndex,
+                        transitionSpec = {
+                            val dir = flipDirection
+                            ContentTransform(
+                                targetContentEnter = slideInVertically(
+                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                    initialOffsetY = { fullH -> if (dir >= 0) fullH / 2 else -fullH / 2 }
+                                ) + fadeIn(tween(220)),
+                                initialContentExit = slideOutVertically(
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                    targetOffsetY = { fullH -> if (dir >= 0) -fullH / 2 else fullH / 2 }
+                                ) + fadeOut(tween(180))
+                            )
+                        },
+                        label = "onlineBankFlipboard",
+                        modifier = Modifier.weight(1f)
+                    ) { idx ->
+                        val (slotBankName, slotLabel, slotAmount) = bankSlots[idx.coerceIn(0, bankSlots.lastIndex)]
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    cameraDistance = 14f * density
+                                }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = if (canFlip) {
+                                    Modifier.clickable {
+                                        flipDirection = 1
+                                        flipIndex = (flipIndex + 1) % bankSlots.size
+                                        haptics.tick()
+                                    }
+                                } else Modifier
+                            ) {
+                                if (slotBankName != null) {
+                                    BankLogoIcon(bankName = slotBankName, size = 15.dp)
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.outline)
+                                    )
+                                }
+                                Text(
+                                    text = slotLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = secondaryLabelColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                IconButton(
+                                    onClick = {
+                                        haptics.click()
+                                        isOnlineRevealed = !isOnlineRevealed
+                                    },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isOnlineRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = if (isOnlineRevealed) "Hide online balance" else "Reveal online balance",
+                                        tint = secondaryLabelColor,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            BlurredBalanceAmount(
+                                amount = slotAmount,
+                                isBlurred = !isOnlineRevealed,
+                                onReveal = { isOnlineRevealed = !isOnlineRevealed },
+                                horizontalAlignment = Alignment.End
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = if (canFlip && slotBankName != null) "Swipe up for next bank" else onlineFlowText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.5.sp
+                                ),
+                                color = if (canFlip && slotBankName != null) secondaryLabelColor.copy(alpha = 0.7f) else onlineFlowColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Subtle vertical flipboard indicator dots when 2+ bank accounts exist
+                    if (canFlip) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            bankSlots.indices.forEach { dotIdx ->
+                                val active = dotIdx == safeIndex
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 3.dp, height = if (active) 10.dp else 4.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (active) MaterialTheme.colorScheme.primary
+                                            else secondaryLabelColor.copy(alpha = 0.35f)
+                                        )
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -349,7 +510,6 @@ private fun BlurredBalanceAmount(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
             .clickable(
-                enabled = isBlurred,
                 onClick = {
                     haptics.click()
                     onReveal()
