@@ -5,6 +5,19 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-05
+
+### Changed
+- **Dead Code Removal & Cleanup**: Removed leftover removed cloud-sync (`data/cloud/`), 5 unused Google Sign-In/Credentials dependencies, unused dialogs/demo screens (`AddLendingDialog`, `SplitExpenseSheet`, `KokonutSpoilerText`, `OnboardingHeroDemo`), unused ViewModel/DAO/string entries, ungated debug logs, and 586 unused imports (0 Kotlin warnings).
+- **Jetpack Compose Performance**: Migrated 77+ UI state collectors to `collectAsStateWithLifecycle()`, deferred liquid-fill gauge/ring/pie animations off composition onto `drawWithContent`/`Canvas`/`graphicsLayer`, cached gradients and date formatters, scoped `MainNavigationScreen` ViewModel observations, added `contentType` + `@Immutable` annotations across UI lists/models, and enabled Compose compiler stability checks.
+- **Database, Background & Export Pipeline**: Added lazy SQLCipher initialization (`LazySqlCipherOpenHelperFactory`) and passphrase caching (`DatabaseKeyManager`) to eliminate main-thread I/O and duplicate PBKDF2 key derivations on startup; wrapped category bulk-sort/rule/restore writes in Room transactions with batch `insertAll`; switched CSV export to single-pass streaming (`CsvExporter.writeCsv`) with `try/finally` resource cleanup in `PdfStatementExporter`; offloaded `SmsReceiver` regex parsing into `goAsync()` on `Dispatchers.IO`; precompiled parser/formatter regexes; and bounded widget update concurrency.
+- **Startup, Baseline Profile & APK Size**: Added `WarmPreferences`/`WarmDatabase` pre-warming on `Dispatchers.IO`, expanded `baseline-prof.txt` + `startup-prof.txt`, added `:benchmark` Macrobenchmark module, trimmed legacy 32-bit `x86` native lib and debug/license metadata bloat (Release APK reduced from 27.18 MB to ~21.8 MB).
+- **Release R8 Configuration (`proguard-rules.pro`, `app/build.gradle.kts`)**: Hardened R8 Full Mode rules for Room, SQLCipher (`net.zetetic`), WorkManager `ListenableWorker` subclasses, reflectively instantiated `BasePixelWidgetProvider` providers, `@JavascriptInterface` bridges, enums, and `keystore.properties` / `local.properties` signing support.
+- **Version Bump**: Bumped version to `1.4.2` (Build 84).
+
+### Fixed
+- **Overflow, Biometrics & Lifecycle Stability (`MoneyMath.kt`, `BudgetAlertManager.kt`, `BiometricHelper.kt`, `LockScreen.kt`, `SecurityManager.kt`, `OnboardingScreen.kt`, `KanriApplication.kt`)**: Prevented `BigDecimal` `ArithmeticException` overflows on extreme amounts, added pre-authentication checks and `ERROR_NONE_ENROLLED`/`ERROR_LOCKOUT`/Settings guidance on `LockScreen`, made `SecurityManager` receiver registration atomic via `AtomicBoolean`, added `WebView.destroy()` cleanup on `OnboardingScreen` dispose, cleared `SetJavaScriptEnabled` Lint warning, and enabled debug-only `StrictMode`.
+
 ## [1.4.1] - 2026-12-05
 
 ### Fixed

@@ -1,6 +1,6 @@
 # Kanri — Comprehensive Application Documentation & System Architecture Manual
 
-**Current Version:** 1.19.9 (Build 76)  
+**Current Version:** 1.4.2 (Build 84)  
 **Package Name:** `com.omkarnub.kanri`  
 **License:** GNU General Public License v3.0 ([GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.en.html))  
 **Target Platform:** Android 8.0+ (API Level 26 through API Level 37)  
@@ -66,8 +66,7 @@
   - [10.1 Zero Telemetry & Threat Model](#101-zero-telemetry--threat-model)
   - [10.2 Biometric Lock & Screen-Off Auto-Lock](#102-biometric-lock--screen-off-auto-lock)
   - [10.3 Encrypted Local Backup & Restoration (`BackupCryptoHelper`)](#103-encrypted-local-backup--restoration-backupcryptohelper)
-  - [10.4 Client-Side Encrypted Google Drive Sync (`drive.file` Scope)](#104-client-side-encrypted-google-drive-sync-drivefile-scope)
-  - [10.5 Statement Exporting (CSV & JSON)](#105-statement-exporting-csv--json)
+  - [10.4 Statement Exporting (PDF & Streaming CSV)](#104-statement-exporting-pdf--streaming-csv)
 - [11. Comprehensive Package Directory & Codebase File Map](#11-comprehensive-package-directory--codebase-file-map)
 - [12. Build System, Testing Suite & Developer Operations](#12-build-system-testing-suite--developer-operations)
 
@@ -490,15 +489,9 @@ Kanri's haptic subsystem (`HapticFeedbackHelper`) delivers tactile physical feed
 - **Cryptographic Salt & Iterations:** Employs a unique 16-byte random salt, a 12-byte initialization vector (IV), and 65,536 hash iterations.
 - **Magic Header Identification:** Encrypted archives begin with the ASCII header `KANRI_ENC_v1`, preventing accidental corruption or wrong-password bricking.
 
-### 10.4 Client-Side Encrypted Google Drive Sync (`drive.file` Scope)
-For users who desire seamless multi-device backup without compromising privacy:
-- Uses Google Drive REST API scoped **strictly to `https://www.googleapis.com/auth/drive.file`**.
-- Kanri can only access the files it created itself; it has zero access to the user's other Drive contents.
-- **Client-Side Encryption Before Upload:** All data is encrypted locally using the user's master passphrase *before* transmitting over the network. Google's cloud servers see only opaque ciphertext.
-
-### 10.5 Statement Exporting (CSV & JSON)
-- **CSV Statement Generation:** Exports standardized financial statements compatible with Microsoft Excel, Apple Numbers, and LibreOffice Calc.
-- **Scheduled Auto-Export (`ScheduledExportWorker`):** Can be configured to export end-of-month statements automatically into the device's local Documents folder.
+### 10.4 Statement Exporting (PDF & Streaming CSV)
+- **Streaming CSV & PDF Generation (`CsvExporter`, `PdfStatementExporter`, `StatementExportRepository`):** Streams RFC 4180 CSV directly to disk with single-pass totals and CWE-1236 formula-injection escaping, or renders A4 multi-page PDF statements via Android `PdfDocument`.
+- **Scheduled Auto-Export (`ScheduledExportWorker`):** Can be configured to export end-of-month statements automatically into the app's private `filesDir/auto_exports` directory.
 
 ---
 
@@ -638,18 +631,19 @@ com.omkarnub.kanri/
 # Build standalone debug APK
 ./gradlew assembleDebug
 
-# Build split APKs for specific ABIs (arm64-v8a, armeabi-v7a, x86_64)
-./gradlew assembleDebug -PenableAbiSplits=true
-
-# Build signed release bundle (requires release signing keys in local.properties)
+# Build signed release APK & AAB (requires signing keys in keystore.properties or local.properties)
+./gradlew assembleRelease
 ./gradlew bundleRelease
+
+# Build split APKs for specific ABIs (arm64-v8a, armeabi-v7a, x86_64)
+./gradlew assembleRelease -PenableAbiSplits=true
 
 # Clean build cache and artifacts
 ./gradlew clean
 ```
 
-### 12.3 Unit Testing Suite (56 Suites, 346+ Tests)
-Kanri maintains comprehensive automated unit test coverage across all financial math, regex parsers, and deduplication logic:
+### 12.3 Unit & Benchmark Testing Suite (55 Suites, 339 Tests)
+Kanri maintains comprehensive automated unit test coverage across all financial math, regex parsers, and deduplication logic, alongside a `:benchmark` Macrobenchmark module:
 ```bash
 # Execute complete unit test suite
 ./gradlew testDebugUnitTest
@@ -663,9 +657,9 @@ Kanri maintains comprehensive automated unit test coverage across all financial 
 - `DatabaseMigrationTest`: Validates integrity of SQLite table migrations from v5 through v13.
 
 ### 12.4 ProGuard/R8 Minification & Code Shrinking
-In release builds, R8 minifies code and strips unused resources:
-- Keep rules in `proguard-rules.pro` preserve Room entities, SQLCipher native JNI bindings, and cryptographic serializers.
-- APK size optimization: ~11.8 MB for architecture-specific `arm64-v8a` split; ~27.1 MB for universal standalone APK.
+In release builds, R8 Full Mode minifies code (`isDebuggable = false`, `isProfileable = false`), strips unused resources, and compiles `baseline-prof.txt` + `startup-prof.txt` profiles:
+- Keep rules in `proguard-rules.pro` preserve Room entities/DAOs, SQLCipher native JNI bindings (`net.zetetic.**`), WorkManager workers, reflectively instantiated `BasePixelWidgetProvider` providers, `@JavascriptInterface` bridges, and enums.
+- Universal release APK covers `arm64-v8a`, `armeabi-v7a`, and `x86_64` (~21.8 MB).
 
 ---
 

@@ -158,7 +158,7 @@ flowchart LR
 | ![Biometric](https://img.shields.io/badge/Biometric-1.1.0-30A46C?style=flat-square&logo=android&logoColor=white) | Lock screen authentication |
 | ![Haze](https://img.shields.io/badge/Haze-1.3.1-30A46C?style=flat-square) | Glassmorphism effects |
 | ![ZXing](https://img.shields.io/badge/ZXing%20Core-3.5.3-30A46C?style=flat-square) | Offline UPI & USDT QR generation |
-| ![Tests](https://img.shields.io/badge/Unit%20tests-346%20passing-30A46C?style=flat-square) | 56 suites covering financial, widget, QR, backup & migration logic |
+| ![Tests](https://img.shields.io/badge/Unit%20tests-339%20passing-30A46C?style=flat-square) | 55 suites covering financial, widget, QR, backup & migration logic |
 
 ## Installation :package:
 
@@ -176,7 +176,7 @@ Kanri is available directly on **Orion Store** for automated background updates 
 - **Direct GitHub APK:** Grab the latest signed APK from the [Releases page](https://github.com/omkarnub/Kanri/releases/latest).
 
 - **Package:** `com.omkarnub.kanri`
-- **Size:** ~11.8 MB (`arm64-v8a` split) / ~27.1 MB (universal APK, R8 minified & shrunk) / ~21.3 MB (release AAB)
+- **Size:** ~21.8 MB (universal release APK, R8 minified & shrunk; `arm64-v8a` / `armeabi-v7a` / `x86_64`)
 - **Requires:** Android 8.0 (API 26) or later
 
 > [!NOTE]
@@ -204,7 +204,6 @@ Kanri starts from one premise: your financial data is yours.
 - **No account required** — no email, phone verification, or password.
 - **No credential harvesting** — Kanri never asks for banking passwords, ATM PINs, or UPI credentials.
 - **Encrypted, user-initiated backups** — local backups use AES-GCM with PBKDF2 under a passphrase you choose.
-- **Optional encrypted cloud backup** — syncs to your personal Google Drive with client-side AES-GCM encryption, strictly restricted to the `drive.file` scope (zero access to your other Drive files).
 
 Full details: [Privacy Policy](PRIVACY_POLICY.md)
 

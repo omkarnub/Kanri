@@ -6,10 +6,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val localProperties = Properties().apply {
+val signingProperties = Properties().apply {
+    val keystoreFile = rootProject.file("keystore.properties")
     val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { load(it) }
+    when {
+        keystoreFile.exists() -> keystoreFile.inputStream().use { load(it) }
+        localPropertiesFile.exists() -> localPropertiesFile.inputStream().use { load(it) }
     }
 }
 
@@ -23,8 +25,8 @@ android {
         applicationId = "com.omkarnub.kanri"
         minSdk = 26
         targetSdk = 37
-        versionCode = 83
-        versionName = "1.4.1"
+        versionCode = 84
+        versionName = "1.4.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         androidResources {
@@ -49,14 +51,18 @@ android {
 
     signingConfigs {
         create("release") {
-            val storeFilePath = localProperties.getProperty("RELEASE_STORE_FILE")
+            val storeFilePath = signingProperties.getProperty("RELEASE_STORE_FILE")
+                ?: signingProperties.getProperty("storeFile")
             if (storeFilePath != null) {
                 val resolvedStore = rootProject.file(storeFilePath)
                 if (resolvedStore.exists()) {
                     storeFile = resolvedStore
-                    storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
-                    keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
-                    keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+                    storePassword = signingProperties.getProperty("RELEASE_STORE_PASSWORD")
+                        ?: signingProperties.getProperty("storePassword")
+                    keyAlias = signingProperties.getProperty("RELEASE_KEY_ALIAS")
+                        ?: signingProperties.getProperty("keyAlias")
+                    keyPassword = signingProperties.getProperty("RELEASE_KEY_PASSWORD")
+                        ?: signingProperties.getProperty("keyPassword")
                 }
             }
         }
@@ -116,9 +122,11 @@ android {
     }
 }
 
-composeCompiler {
-    reportsDestination = layout.buildDirectory.dir("compose_compiler")
-    metricsDestination = layout.buildDirectory.dir("compose_compiler")
+if (providers.gradleProperty("enableComposeReports").map { it.equals("true", ignoreCase = true) }.getOrElse(false)) {
+    composeCompiler {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    }
 }
 
 dependencies {

@@ -74,7 +74,7 @@ fun PayeeDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val payeeDataState: PayeeDetailData? by viewModel.getPayeeDetailFlow(counterparty).collectAsStateWithLifecycle(initialValue = null)
-    val availableCategories: List<CategoryEntity> by viewModel.allCategoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList<CategoryEntity>())
+    val availableCategories: List<CategoryEntity> by viewModel.allCategoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     var isAllTimeScope by remember { mutableStateOf(false) }
     var selectedTxForPicker by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var lendingEntryForTransaction by remember { mutableStateOf<TransactionWithCategory?>(null) }

@@ -139,7 +139,7 @@ fun MonthViewScreen(
     val incomeSourcesState by insightsViewModel.incomeSourcesFlow.collectAsStateWithLifecycle()
     val yearHeatmapState by insightsViewModel.yearHeatmapFlow.collectAsStateWithLifecycle()
 
-    val allCategories: List<CategoryEntity> by insightsViewModel.allCategoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList<CategoryEntity>())
+    val allCategories: List<CategoryEntity> by insightsViewModel.allCategoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     // UI state destinations
     var showAllTimeTrends by remember { mutableStateOf(false) }
