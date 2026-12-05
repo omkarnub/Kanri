@@ -16,6 +16,7 @@ import com.omkarnub.kanri.data.analytics.StreakCalculator
 import com.omkarnub.kanri.data.analytics.StreakDataStore
 import com.omkarnub.kanri.data.analytics.StreakState
 import com.omkarnub.kanri.data.budget.BudgetCalculator
+import androidx.room.withTransaction
 import com.omkarnub.kanri.data.db.BudgetEntity
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.data.db.CounterpartyCategoryMapEntity
@@ -544,16 +545,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         bulkUpdate: Boolean = false
     ) {
         viewModelScope.launch {
-            // 1. Update this specific transaction
-            transactionDao.updateCategoryAndNotes(transactionId, categoryId, note)
-            com.omkarnub.kanri.data.lending.LendingTransactionSyncHelper.onTransactionCategoryChanged(transactionId, categoryId, db, getApplication())
+            db.withTransaction {
+                // 1. Update this specific transaction
+                transactionDao.updateCategoryAndNotes(transactionId, categoryId, note)
+                com.omkarnub.kanri.data.lending.LendingTransactionSyncHelper.onTransactionCategoryChanged(transactionId, categoryId, db, getApplication())
 
-            // 2. Only bulk-update if explicitly requested AND it's a specific, non-generic merchant
-            val trimmedParty = counterparty?.trim()
-            if (bulkUpdate && !trimmedParty.isNullOrBlank() && isSpecificMerchant(trimmedParty)) {
-                val clean = trimmedParty
-                categoryDao.setMapping(CounterpartyCategoryMapEntity(clean, categoryId))
-                transactionDao.updateCategoryForCounterparty(clean, categoryId)
+                // 2. Only bulk-update if explicitly requested AND it's a specific, non-generic merchant
+                val trimmedParty = counterparty?.trim()
+                if (bulkUpdate && !trimmedParty.isNullOrBlank() && isSpecificMerchant(trimmedParty)) {
+                    val clean = trimmedParty
+                    categoryDao.setMapping(CounterpartyCategoryMapEntity(clean, categoryId))
+                    transactionDao.updateCategoryForCounterparty(clean, categoryId)
+                }
             }
             com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
         }

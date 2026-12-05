@@ -410,12 +410,14 @@ class LendingHubViewModel internal constructor(
     }
 
     companion object {
+        private val MULTI_SPACE_REGEX = Regex("\\s+")
+
         fun normalizePersonKey(name: String): String {
-            return name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+            return name.trim().replace(MULTI_SPACE_REGEX, " ").lowercase(Locale.ROOT)
         }
 
         fun cleanPersonName(name: String): String {
-            return name.trim().replace(Regex("\\s+"), " ")
+            return name.trim().replace(MULTI_SPACE_REGEX, " ")
         }
 
         fun getStartOfTodayMillis(nowMillis: Long): Long {

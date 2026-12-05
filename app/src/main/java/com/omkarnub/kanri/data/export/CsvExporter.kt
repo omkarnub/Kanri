@@ -3,6 +3,8 @@ package com.omkarnub.kanri.data.export
 import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.util.CurrencyUtils
 import com.omkarnub.kanri.util.MoneyMath
+import java.io.StringWriter
+import java.io.Writer
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.Instant
@@ -28,20 +30,33 @@ object CsvExporter {
         transactions: List<TransactionWithCategory>,
         periodTitle: String
     ): String {
-        val sb = StringBuilder()
+        val writer = StringWriter(transactions.size * 96 + 512)
+        writeCsv(transactions, periodTitle, writer)
+        return writer.toString()
+    }
+
+    /**
+     * Streams RFC 4180 CSV directly into [writer] without allocating the entire export in memory
+     * and returns the matching [ExportSummary] computed during the same single pass.
+     */
+    fun writeCsv(
+        transactions: List<TransactionWithCategory>,
+        periodTitle: String,
+        writer: Writer
+    ): ExportSummary {
         val zone = ZoneId.systemDefault()
         val amountFormat = DecimalFormat("0.00", DecimalFormatSymbols(Locale.US))
         val currencyCode = CurrencyUtils.getCurrencyCode()
 
         // Metadata Header
         val generatedAt = LocalDateTime.now(zone).format(TIMESTAMP_FORMAT)
-        sb.append("# Kanri Financial Statement\n")
-        sb.append("# Period: ").append(escapeCsv(periodTitle)).append("\n")
-        sb.append("# Generated At: ").append(generatedAt).append("\n")
-        sb.append("# Total Records: ").append(transactions.size).append("\n#\n")
+        writer.append("# Kanri Financial Statement\n")
+        writer.append("# Period: ").append(escapeCsv(periodTitle)).append("\n")
+        writer.append("# Generated At: ").append(generatedAt).append("\n")
+        writer.append("# Total Records: ").append(transactions.size.toString()).append("\n#\n")
 
         // Column Headers
-        sb.append("Date,Time,Type,Amount ($currencyCode),Category,Counterparty,Source,Bank,Reference No,Notes,Wallet,Transfer To Wallet\n")
+        writer.append("Date,Time,Type,Amount ($currencyCode),Category,Counterparty,Source,Bank,Reference No,Notes,Wallet,Transfer To Wallet\n")
 
         var totalDebitPaise = 0L
         var totalCreditPaise = 0L
@@ -77,7 +92,7 @@ object CsvExporter {
                 }
             }
 
-            sb.append(escapeCsv(dateStr)).append(",")
+            writer.append(escapeCsv(dateStr)).append(",")
                 .append(escapeCsv(timeStr)).append(",")
                 .append(escapeCsv(typeStr)).append(",")
                 .append(amountStr).append(",")
@@ -95,14 +110,19 @@ object CsvExporter {
         val totalDebit = MoneyMath.fromPaise(totalDebitPaise)
         val totalCredit = MoneyMath.fromPaise(totalCreditPaise)
         val net = MoneyMath.fromPaise(totalCreditPaise - totalDebitPaise)
-        sb.append("#\n")
-        sb.append("# SUMMARY\n")
-        sb.append("# Total Spent (Debit): $currencyCode ").append(amountFormat.format(totalDebit)).append("\n")
-        sb.append("# Total Received (Credit): $currencyCode ").append(amountFormat.format(totalCredit)).append("\n")
-        sb.append("# Net Cash Flow: $currencyCode ").append(amountFormat.format(net)).append("\n")
-        sb.append("# Total Transactions: ").append(transactions.size).append("\n")
+        writer.append("#\n")
+        writer.append("# SUMMARY\n")
+        writer.append("# Total Spent (Debit): ").append(currencyCode).append(" ").append(amountFormat.format(totalDebit)).append("\n")
+        writer.append("# Total Received (Credit): ").append(currencyCode).append(" ").append(amountFormat.format(totalCredit)).append("\n")
+        writer.append("# Net Cash Flow: ").append(currencyCode).append(" ").append(amountFormat.format(net)).append("\n")
+        writer.append("# Total Transactions: ").append(transactions.size.toString()).append("\n")
 
-        return sb.toString()
+        return ExportSummary(
+            transactionCount = transactions.size,
+            totalDebit = totalDebit,
+            totalCredit = totalCredit,
+            netAmount = net
+        )
     }
 
     fun calculateSummary(transactions: List<TransactionWithCategory>): ExportSummary {

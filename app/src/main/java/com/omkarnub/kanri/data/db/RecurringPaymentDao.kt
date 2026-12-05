@@ -14,6 +14,9 @@ interface RecurringPaymentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(recurringPayment: RecurringPaymentEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(recurringPayments: List<RecurringPaymentEntity>)
+
     @Update
     suspend fun update(recurringPayment: RecurringPaymentEntity)
 

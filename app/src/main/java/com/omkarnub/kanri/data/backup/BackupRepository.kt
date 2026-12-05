@@ -14,31 +14,33 @@ class BackupRepository(private val context: Context) {
     private val db = KanriDatabase.getDatabase(context)
 
     suspend fun createBackupPayload(): BackupPayload = withContext(Dispatchers.IO) {
-        val txs = db.transactionDao().getAllTransactionsSync()
-        val cats = db.categoryDao().getAllCategoriesSync()
-        val budgets = db.budgetDao().getAllBudgetsSync()
-        val lending = db.lendingDao().getAllRecordsSync()
-        val repayments = db.lendingDao().getAllRepaymentsSync()
-        val mappings = db.categoryDao().getAllMappings()
-        val walletBalances = db.walletDao().getBalancesSync()
-        val recurringPayments = db.recurringPaymentDao().getAllRecurringPaymentsSync()
-        val savingsGoals = db.savingsGoalDao().getAllGoalsSync()
-        val savingsGoalContributions = db.savingsGoalDao().getAllContributionsSync()
-        val bankAccounts = db.bankAccountDao().getAllAccountsSync()
+        db.withTransaction {
+            val txs = db.transactionDao().getAllTransactionsSync()
+            val cats = db.categoryDao().getAllCategoriesSync()
+            val budgets = db.budgetDao().getAllBudgetsSync()
+            val lending = db.lendingDao().getAllRecordsSync()
+            val repayments = db.lendingDao().getAllRepaymentsSync()
+            val mappings = db.categoryDao().getAllMappings()
+            val walletBalances = db.walletDao().getBalancesSync()
+            val recurringPayments = db.recurringPaymentDao().getAllRecurringPaymentsSync()
+            val savingsGoals = db.savingsGoalDao().getAllGoalsSync()
+            val savingsGoalContributions = db.savingsGoalDao().getAllContributionsSync()
+            val bankAccounts = db.bankAccountDao().getAllAccountsSync()
 
-        BackupPayload(
-            transactions = txs,
-            categories = cats,
-            budgets = budgets,
-            lendingRecords = lending,
-            counterpartyMappings = mappings,
-            lendingRepayments = repayments,
-            walletBalances = walletBalances,
-            recurringPayments = recurringPayments,
-            savingsGoals = savingsGoals,
-            savingsGoalContributions = savingsGoalContributions,
-            bankAccounts = bankAccounts
-        )
+            BackupPayload(
+                transactions = txs,
+                categories = cats,
+                budgets = budgets,
+                lendingRecords = lending,
+                counterpartyMappings = mappings,
+                lendingRepayments = repayments,
+                walletBalances = walletBalances,
+                recurringPayments = recurringPayments,
+                savingsGoals = savingsGoals,
+                savingsGoalContributions = savingsGoalContributions,
+                bankAccounts = bankAccounts
+            )
+        }
     }
 
     suspend fun exportBackupToUri(uri: Uri, passphrase: String? = null): Result<BackupStats> = withContext(Dispatchers.IO) {
@@ -182,8 +184,10 @@ class BackupRepository(private val context: Context) {
                 if (payload.bankAccounts.isNotEmpty()) {
                     db.bankAccountDao().insertAll(payload.bankAccounts)
                 }
-                payload.recurringPayments.forEach { rp ->
-                    db.recurringPaymentDao().insert(rp)
+                if (payload.recurringPayments.isNotEmpty()) {
+                    payload.recurringPayments.chunked(500).forEach { chunk ->
+                        db.recurringPaymentDao().insertAll(chunk)
+                    }
                 }
                 val validGoalIds = payload.savingsGoals.map { it.id }.toSet()
                 if (payload.savingsGoals.isNotEmpty()) {

@@ -60,21 +60,21 @@ class StatementExportRepository(private val context: Context) {
             val outputStream = context.contentResolver.openOutputStream(uri)
                 ?: return@withContext Result.failure(Exception("Unable to open output stream for URI"))
 
-            outputStream.use { stream ->
+            val summary = outputStream.use { stream ->
                 when (format) {
                     ExportFormat.CSV -> {
-                        val csvContent = CsvExporter.generateCsv(transactions, periodTitle)
-                        val writer = OutputStreamWriter(stream, StandardCharsets.UTF_8)
-                        writer.write(csvContent)
+                        val writer = OutputStreamWriter(stream, StandardCharsets.UTF_8).buffered()
+                        val computedSummary = CsvExporter.writeCsv(transactions, periodTitle, writer)
                         writer.flush()
+                        computedSummary
                     }
                     ExportFormat.PDF -> {
                         PdfStatementExporter.exportPdf(context, transactions, periodTitle, stream)
+                        CsvExporter.calculateSummary(transactions)
                     }
                 }
             }
 
-            val summary = CsvExporter.calculateSummary(transactions)
             Result.success(summary)
         } catch (e: Exception) {
             Result.failure(e)
@@ -89,20 +89,20 @@ class StatementExportRepository(private val context: Context) {
         try {
             val transactions = getTransactionsForRange(range)
             val periodTitle = getPeriodTitle(range)
-            java.io.FileOutputStream(file).use { stream ->
+            val summary = java.io.FileOutputStream(file).use { stream ->
                 when (format) {
                     ExportFormat.CSV -> {
-                        val csvContent = CsvExporter.generateCsv(transactions, periodTitle)
-                        val writer = OutputStreamWriter(stream, StandardCharsets.UTF_8)
-                        writer.write(csvContent)
+                        val writer = OutputStreamWriter(stream, StandardCharsets.UTF_8).buffered()
+                        val computedSummary = CsvExporter.writeCsv(transactions, periodTitle, writer)
                         writer.flush()
+                        computedSummary
                     }
                     ExportFormat.PDF -> {
                         PdfStatementExporter.exportPdf(context, transactions, periodTitle, stream)
+                        CsvExporter.calculateSummary(transactions)
                     }
                 }
             }
-            val summary = CsvExporter.calculateSummary(transactions)
             Result.success(summary)
         } catch (e: Exception) {
             Result.failure(e)

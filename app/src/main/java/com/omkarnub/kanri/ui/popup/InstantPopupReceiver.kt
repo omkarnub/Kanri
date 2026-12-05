@@ -5,11 +5,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.room.withTransaction
 import com.omkarnub.kanri.data.db.CounterpartyCategoryMapEntity
 import com.omkarnub.kanri.data.db.KanriDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 class InstantPopupReceiver : BroadcastReceiver() {
 
@@ -48,22 +50,27 @@ class InstantPopupReceiver : BroadcastReceiver() {
 
                 if (txId > 0L && categoryId > 0L) {
                     val pendingResult = goAsync()
+                    val appContext = context.applicationContext
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
-                            val db = KanriDatabase.getDatabase(context)
-                            db.transactionDao().updateCategoryId(txId, categoryId)
-                            if (counterparty.isNotBlank()) {
-                                db.transactionDao().updateCategoryForCounterparty(counterparty, categoryId)
-                                db.categoryDao().setMapping(
-                                    CounterpartyCategoryMapEntity(
-                                        counterparty = counterparty.trim().lowercase(java.util.Locale.ROOT),
-                                        categoryId = categoryId
-                                    )
-                                )
-                            }
-                            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context.applicationContext)
-                            if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                                Log.d("InstantPopupReceiver", "Assigned category $categoryId to tx $txId")
+                            withTimeout(8_500L) {
+                                val db = KanriDatabase.getDatabase(appContext)
+                                db.withTransaction {
+                                    db.transactionDao().updateCategoryId(txId, categoryId)
+                                    if (counterparty.isNotBlank()) {
+                                        db.transactionDao().updateCategoryForCounterparty(counterparty, categoryId)
+                                        db.categoryDao().setMapping(
+                                            CounterpartyCategoryMapEntity(
+                                                counterparty = counterparty.trim().lowercase(java.util.Locale.ROOT),
+                                                categoryId = categoryId
+                                            )
+                                        )
+                                    }
+                                }
+                                com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(appContext)
+                                if (com.omkarnub.kanri.BuildConfig.DEBUG) {
+                                    Log.d("InstantPopupReceiver", "Assigned category $categoryId to tx $txId")
+                                }
                             }
                         } catch (e: Exception) {
                             Log.e("InstantPopupReceiver", "Error assigning category from notification action", e)

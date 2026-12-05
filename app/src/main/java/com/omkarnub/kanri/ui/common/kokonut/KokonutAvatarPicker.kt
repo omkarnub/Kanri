@@ -1298,7 +1298,7 @@ fun KanriUserAvatar(
 
         if (variant < 0) {
             val initials = remember(name) {
-                val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                val parts = name.trim().split(AVATAR_INITIALS_WHITESPACE_REGEX).filter { it.isNotEmpty() }
                 when {
                     parts.size >= 2 -> "${parts[0].first().uppercaseChar()}${parts[1].first().uppercaseChar()}"
                     parts.size == 1 -> parts[0].first().uppercaseChar().toString()
@@ -1336,3 +1336,5 @@ fun KanriUserAvatar(
         }
     }
 }
+
+private val AVATAR_INITIALS_WHITESPACE_REGEX = Regex("\\s+")

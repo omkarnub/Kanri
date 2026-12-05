@@ -15,14 +15,21 @@ object DatabaseKeyManager {
     private const val PREFS_FILE = "kanri_secure_db_prefs"
     private const val KEY_DB_PASSPHRASE = "kanri_db_passphrase"
 
+    @Volatile
+    private var cachedPassphrase: ByteArray? = null
+
     // Synchronous commit prevents key loss & DB wipe if process is killed right after background DB creation.
     @android.annotation.SuppressLint("ApplySharedPref")
     @Synchronized
     fun getOrCreatePassphrase(context: Context): ByteArray {
+        cachedPassphrase?.let { return it.copyOf() }
+
         val prefs = getEncryptedPrefs(context)
         val existingHex = prefs.getString(KEY_DB_PASSPHRASE, null)
         if (!existingHex.isNullOrBlank()) {
-            return hexToBytes(existingHex)
+            val decoded = hexToBytes(existingHex)
+            cachedPassphrase = decoded
+            return decoded.copyOf()
         }
 
         val randomBytes = ByteArray(32)
@@ -30,7 +37,8 @@ object DatabaseKeyManager {
         val newHex = bytesToHex(randomBytes)
 
         prefs.edit().putString(KEY_DB_PASSPHRASE, newHex).commit()
-        return randomBytes
+        cachedPassphrase = randomBytes
+        return randomBytes.copyOf()
     }
 
     // Intentional synchronous disk flush so rotated key survives immediate DB reset/rekey.
@@ -42,7 +50,8 @@ object DatabaseKeyManager {
         SecureRandom().nextBytes(randomBytes)
         val newHex = bytesToHex(randomBytes)
         prefs.edit().putString(KEY_DB_PASSPHRASE, newHex).commit()
-        return randomBytes
+        cachedPassphrase = randomBytes
+        return randomBytes.copyOf()
     }
 
     private fun getEncryptedPrefs(context: Context): SharedPreferences {

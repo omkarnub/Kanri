@@ -395,11 +395,15 @@ object NotificationParser {
         return true
     }
 
+    private val LEADING_PREP_REGEX = Regex("""^(?:from|to|at)\s+""", RegexOption.IGNORE_CASE)
+    private val TRAILING_VIA_REGEX = Regex("""\s+via.*$""", RegexOption.IGNORE_CASE)
+    private val TRAILING_USING_REGEX = Regex("""\s+using.*$""", RegexOption.IGNORE_CASE)
+
     private fun cleanPartyName(name: String): String {
         return name
-            .replace(Regex("""^(?:from|to|at)\s+""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s+via.*$""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s+using.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(LEADING_PREP_REGEX, "")
+            .replace(TRAILING_VIA_REGEX, "")
+            .replace(TRAILING_USING_REGEX, "")
             .trim()
             .trimEnd('.', ',', '!', '-')
     }

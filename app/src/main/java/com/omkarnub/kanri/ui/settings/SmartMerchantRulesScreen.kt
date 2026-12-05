@@ -90,6 +90,7 @@ import com.omkarnub.kanri.util.rememberKanriHaptics
 import com.omkarnub.kanri.widget.KanriWidgetsUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.room.withTransaction
 import kotlinx.coroutines.withContext
 
 /**
@@ -606,26 +607,30 @@ fun SmartMerchantRulesScreen(
             onDismiss = { showAddDialog = false },
             onSave = { keyword, categoryId, applyToPast ->
                 scope.launch {
-                    withContext(Dispatchers.IO) {
-                        // If editing and keyword changed, remove old mapping
-                        if (editingRule != null && !editingRule!!.counterparty.equals(keyword, ignoreCase = true)) {
-                            db.categoryDao().deleteMapping(editingRule!!.counterparty)
-                        }
-                        db.categoryDao().setMapping(
-                            CounterpartyCategoryMapEntity(
-                                counterparty = keyword.trim(),
-                                categoryId = categoryId
+                    val affected = withContext(Dispatchers.IO) {
+                        db.withTransaction {
+                            // If editing and keyword changed, remove old mapping
+                            if (editingRule != null && !editingRule!!.counterparty.equals(keyword, ignoreCase = true)) {
+                                db.categoryDao().deleteMapping(editingRule!!.counterparty)
+                            }
+                            db.categoryDao().setMapping(
+                                CounterpartyCategoryMapEntity(
+                                    counterparty = keyword.trim(),
+                                    categoryId = categoryId
+                                )
                             )
-                        )
-                        if (applyToPast) {
-                            val affected = db.transactionDao().applyCategoryToMatchingTransactions(
-                                keyword = keyword.trim(),
-                                categoryId = categoryId
-                            )
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(context, "Saved rule & updated $affected transactions", Toast.LENGTH_SHORT).show()
+                            if (applyToPast) {
+                                db.transactionDao().applyCategoryToMatchingTransactions(
+                                    keyword = keyword.trim(),
+                                    categoryId = categoryId
+                                )
+                            } else {
+                                null
                             }
                         }
+                    }
+                    if (affected != null) {
+                        Toast.makeText(context, "Saved rule & updated $affected transactions", Toast.LENGTH_SHORT).show()
                     }
                     KanriWidgetsUpdater.updateAllWidgets(context)
                     showAddDialog = false

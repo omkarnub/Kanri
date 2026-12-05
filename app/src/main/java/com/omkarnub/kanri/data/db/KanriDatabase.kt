@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -210,22 +211,15 @@ abstract class KanriDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): KanriDatabase {
             return INSTANCE ?: synchronized(this) {
+                INSTANCE?.let { return it }
                 val appContext = context.applicationContext
-                val dbFile = appContext.getDatabasePath("kanri_database")
-                migrateUnencryptedDatabaseIfPresent(appContext, dbFile)
-
-                val passphrase = DatabaseKeyManager.getOrCreatePassphrase(appContext)
-
-                // If an existing database file cannot be decrypted with the current passphrase (e.g. key was rotated or file is corrupted),
-                // remove the unopenable files so a fresh database can be created safely without crashing.
-                ensureDatabaseCanBeOpened(appContext, dbFile, passphrase)
-
-                val builder = Room.databaseBuilder(
+                val instance = Room.databaseBuilder(
                     appContext,
                     KanriDatabase::class.java,
                     "kanri_database"
                 )
                     .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                    .openHelperFactory(LazySqlCipherOpenHelperFactory(appContext))
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
@@ -237,19 +231,127 @@ abstract class KanriDatabase : RoomDatabase() {
                             seedDefaultCategories(appContext)
                         }
                     })
-
-                try {
-                    System.loadLibrary("sqlcipher")
-                    val factory = SupportOpenHelperFactory(passphrase)
-                    builder.openHelperFactory(factory)
-                } catch (e: Throwable) {
-                    Log.e("KanriDatabase", "SQLCipher native factory initialization failed", e)
-                    throw IllegalStateException("Failed to initialize encrypted database engine: ${e.message}", e)
-                }
-
-                val instance = builder.build()
+                    .build()
                 INSTANCE = instance
                 instance
+            }
+        }
+
+        /**
+         * Defers SQLCipher native loading, keystore passphrase retrieval, plaintext DB migration,
+         * and PBKDF2 key derivation until the first background query/open, avoiding main-thread I/O
+         * and eliminating duplicate SQLCipher key derivations on cold startup.
+         */
+        private class LazySqlCipherOpenHelperFactory(
+            private val appContext: Context
+        ) : SupportSQLiteOpenHelper.Factory {
+            override fun create(
+                configuration: SupportSQLiteOpenHelper.Configuration
+            ): SupportSQLiteOpenHelper {
+                return LazySqlCipherOpenHelper(appContext, configuration)
+            }
+        }
+
+        private class LazySqlCipherOpenHelper(
+            private val appContext: Context,
+            private val configuration: SupportSQLiteOpenHelper.Configuration
+        ) : SupportSQLiteOpenHelper {
+
+            private val lock = Any()
+            @Volatile
+            private var delegateHelper: SupportSQLiteOpenHelper? = null
+            @Volatile
+            private var writeAheadLoggingEnabled: Boolean? = null
+
+            override val databaseName: String?
+                get() = configuration.name
+
+            override fun setWriteAheadLoggingEnabled(enabled: Boolean) {
+                writeAheadLoggingEnabled = enabled
+                delegateHelper?.setWriteAheadLoggingEnabled(enabled)
+            }
+
+            override val writableDatabase: SupportSQLiteDatabase
+                get() = openWithRecovery { it.writableDatabase }
+
+            override val readableDatabase: SupportSQLiteDatabase
+                get() = openWithRecovery { it.readableDatabase }
+
+            override fun close() {
+                synchronized(lock) {
+                    delegateHelper?.close()
+                    delegateHelper = null
+                }
+            }
+
+            private fun getOrCreateDelegate(): SupportSQLiteOpenHelper {
+                delegateHelper?.let { return it }
+                return synchronized(lock) {
+                    delegateHelper?.let { return it }
+                    val dbName = configuration.name ?: "kanri_database"
+                    val dbFile = appContext.getDatabasePath(dbName)
+                    migrateUnencryptedDatabaseIfPresent(appContext, dbFile)
+
+                    val passphrase = DatabaseKeyManager.getOrCreatePassphrase(appContext)
+                    val helper = try {
+                        System.loadLibrary("sqlcipher")
+                        SupportOpenHelperFactory(passphrase).create(configuration)
+                    } catch (e: Throwable) {
+                        Log.e("KanriDatabase", "SQLCipher native factory initialization failed", e)
+                        throw IllegalStateException(
+                            "Failed to initialize encrypted database engine: ${e.message}",
+                            e
+                        )
+                    }
+                    writeAheadLoggingEnabled?.let { helper.setWriteAheadLoggingEnabled(it) }
+                    delegateHelper = helper
+                    helper
+                }
+            }
+
+            private inline fun openWithRecovery(
+                access: (SupportSQLiteOpenHelper) -> SupportSQLiteDatabase
+            ): SupportSQLiteDatabase {
+                val helper = getOrCreateDelegate()
+                return try {
+                    access(helper)
+                } catch (e: Throwable) {
+                    val msg = e.message ?: ""
+                    val isEncryptionOrCorruptError = msg.contains("file is not a database") ||
+                        msg.contains("code 26") ||
+                        msg.contains("passphrase") ||
+                        msg.contains("corrupt")
+                    if (!isEncryptionOrCorruptError) {
+                        throw e
+                    }
+                    Log.w(
+                        "KanriDatabase",
+                        "Database exists but cannot be decrypted with current key ($msg). Wiping unopenable files."
+                    )
+                    synchronized(lock) {
+                        runCatching { helper.close() }
+                        delegateHelper = null
+                        val dbName = configuration.name ?: "kanri_database"
+                        wipeDatabaseFiles(appContext, appContext.getDatabasePath(dbName))
+                        val freshHelper = getOrCreateDelegate()
+                        access(freshHelper)
+                    }
+                }
+            }
+        }
+
+        private fun wipeDatabaseFiles(context: Context, dbFile: File) {
+            try {
+                dbFile.delete()
+                val parent = dbFile.parentFile
+                if (parent != null) {
+                    File(parent, "${dbFile.name}-wal").delete()
+                    File(parent, "${dbFile.name}-shm").delete()
+                    File(parent, "${dbFile.name}-journal").delete()
+                }
+                context.deleteDatabase(dbFile.name)
+            } catch (delEx: Throwable) {
+                Log.e("KanriDatabase", "Failed to delete corrupted database file", delEx)
             }
         }
 

@@ -32,20 +32,19 @@ object PdfStatementExporter {
     ) {
         val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
         val pdfDocument = PdfDocument()
-
-        var pageNumber = 1
-        var pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
-        var page = pdfDocument.startPage(pageInfo)
-        var canvas = page.canvas
-
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            isFilterBitmap = true
-            isDither = true
-        }
-
         val logoBitmap = getKanriLogoBitmap(context)
+        try {
+            var pageNumber = 1
+            var pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
+            var page = pdfDocument.startPage(pageInfo)
+            var canvas = page.canvas
 
-        var currentY = MARGIN
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                isFilterBitmap = true
+                isDither = true
+            }
+
+            var currentY = MARGIN
 
         // =========================================================================
         // 1. CLEAN MINIMAL HEADER WITH OFFICIAL KANRI LOGO
@@ -340,10 +339,12 @@ object PdfStatementExporter {
         drawPageFooter(canvas, paint, pageNumber)
         pdfDocument.finishPage(page)
 
-        // Write output and close
-        pdfDocument.writeTo(outputStream)
-        pdfDocument.close()
-        logoBitmap?.recycle()
+            // Write output
+            pdfDocument.writeTo(outputStream)
+        } finally {
+            pdfDocument.close()
+            logoBitmap?.recycle()
+        }
     }
 
     private fun drawExecutiveCard(

@@ -15,6 +15,7 @@ import com.omkarnub.kanri.widget.core.WidgetState
 import com.omkarnub.kanri.widget.render.WidgetRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
@@ -49,7 +50,7 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
         if (appWidgetIds.isEmpty()) return
         val pendingResult = goAsync()
         val appContext = context.applicationContext
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        widgetScope.launch {
             try {
                 withTimeout(8_500L) {
                     val state = loadState(appContext)
@@ -76,7 +77,7 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
     ) {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        widgetScope.launch {
             try {
                 withTimeout(8_500L) {
                     val state = loadState(appContext)
@@ -140,6 +141,11 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
         @Volatile
         private var lastBurstTime = 0L
 
+        @OptIn(ExperimentalCoroutinesApi::class)
+        private val widgetDispatcher = Dispatchers.IO.limitedParallelism(2)
+
+        private val widgetScope = CoroutineScope(SupervisorJob() + widgetDispatcher)
+
         fun <P : BasePixelWidgetProvider<T>, T : WidgetState> triggerUpdate(
             context: Context,
             providerClass: Class<P>,
@@ -155,7 +161,7 @@ abstract class BasePixelWidgetProvider<T : WidgetState> : AppWidgetProvider() {
             if (allowBurst) lastBurstTime = now
 
             val appContext = context.applicationContext
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            widgetScope.launch {
                 try {
                     val providerInstance = providerClass.getDeclaredConstructor().newInstance()
                     val state = providerInstance.loadState(appContext)

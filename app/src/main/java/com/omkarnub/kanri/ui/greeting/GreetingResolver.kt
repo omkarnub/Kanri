@@ -10,6 +10,8 @@ import kotlin.math.roundToInt
 
 object GreetingResolver {
 
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
     /**
      * Determines the TimeBucket according to local time:
      * - 05:00 - 11:59 Morning
@@ -42,7 +44,7 @@ object GreetingResolver {
      * Formats greeting template with userName's first name only, cleanly dropping the name if blank.
      */
     fun formatGreeting(template: String, userName: String): String {
-        val cleanName = userName.trim().split("\\s+".toRegex()).firstOrNull()?.trim() ?: ""
+        val cleanName = userName.trim().split(WHITESPACE_REGEX).firstOrNull()?.trim() ?: ""
         return if (cleanName.isNotBlank()) {
             template.replace("{name}", cleanName)
         } else {

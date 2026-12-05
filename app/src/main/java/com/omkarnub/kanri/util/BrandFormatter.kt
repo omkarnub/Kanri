@@ -20,6 +20,11 @@ data class PolishedBrandTag(
 
 object BrandFormatter {
 
+    private val SENTENCE_SPLIT_REGEX = Regex("""\.\s+""")
+    private val NOISE_PATTERN = Regex(
+        """(?i)(?:[.,\s]+|^)(?:avl(?:[\s.]*bal(?:ance)?)?|available\s+bal(?:ance)?|avail\s+bal|clear\s+bal|total\s+bal|a\/c\s+bal|bal(?:ance)?[\s:]*(?:rs|inr|₹|\d)|limit|lmt|a\/c\b|acct\b|ref(?:[\s.]*no)?|rrn\b|utr\b|txn(?:\s*id)?|upi\s+ref|on\s+\d{1,2}[-/]|at\s+\d{1,2}:\d{2})\b.*$"""
+    )
+
     private val KNOWN_ACRONYMS = setOf(
         "KFC", "PVR", "IRCTC", "BMS", "CRED", "ATM", "UPI", "SBI", "HDFC", "ICICI",
         "PNB", "BOB", "IDFC", "VPA", "TID", "POS", "INR", "OTP"
@@ -85,7 +90,7 @@ object BrandFormatter {
 
         // 3. Cut off trailing sentence after a period (". Avl Bal...", ". Your balance is...", etc.)
         if (cleaned.contains(". ")) {
-            val parts = cleaned.split(Regex("""\.\s+"""))
+            val parts = cleaned.split(SENTENCE_SPLIT_REGEX)
             if (parts.isNotEmpty() && parts[0].isNotBlank()) {
                 val candidate = parts[0].trim()
                 if (candidate.length >= 2 && !isGenericKeyword(candidate)) {
@@ -95,10 +100,7 @@ object BrandFormatter {
         }
 
         // 4. Strip trailing balance, account, reference, and date noise
-        val noisePattern = Regex(
-            """(?i)(?:[.,\s]+|^)(?:avl(?:[\s.]*bal(?:ance)?)?|available\s+bal(?:ance)?|avail\s+bal|clear\s+bal|total\s+bal|a\/c\s+bal|bal(?:ance)?[\s:]*(?:rs|inr|₹|\d)|limit|lmt|a\/c\b|acct\b|ref(?:[\s.]*no)?|rrn\b|utr\b|txn(?:\s*id)?|upi\s+ref|on\s+\d{1,2}[-/]|at\s+\d{1,2}:\d{2})\b.*$"""
-        )
-        cleaned = cleaned.replace(noisePattern, "").trim()
+        cleaned = cleaned.replace(NOISE_PATTERN, "").trim()
 
         // 5. If it's a VPA (contains @), extract and polish brand name
         if (cleaned.contains("@")) {
