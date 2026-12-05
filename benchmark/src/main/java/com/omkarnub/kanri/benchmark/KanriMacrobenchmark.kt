@@ -42,13 +42,16 @@ class KanriMacrobenchmark {
         packageName = TARGET_PACKAGE,
         metrics = listOf(FrameTimingMetric()),
         iterations = 3,
-        startupMode = StartupMode.WARM,
+        startupMode = null,
         compilationMode = CompilationMode.Partial(),
         setupBlock = {
-            pressHome()
-            startActivityAndWait()
-            device.waitForIdle()
-            dismissOnboardingIfPresent()
+            if (!isAppStarted) {
+                pressHome()
+                startActivityAndWait()
+                device.waitForIdle()
+                dismissOnboardingIfPresent()
+                isAppStarted = true
+            }
         }
     ) {
         // 1. Scroll Home screen
@@ -108,5 +111,6 @@ class KanriMacrobenchmark {
 
     companion object {
         private const val TARGET_PACKAGE = "com.omkarnub.kanri"
+        private var isAppStarted = false
     }
 }
