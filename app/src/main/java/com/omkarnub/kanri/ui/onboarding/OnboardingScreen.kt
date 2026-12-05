@@ -13,7 +13,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -21,10 +20,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,10 +42,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -58,7 +51,6 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.Button
@@ -66,14 +58,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,9 +94,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.omkarnub.kanri.R
-import com.omkarnub.kanri.data.cloud.BackupMode
-import com.omkarnub.kanri.data.cloud.CloudBackupPreferences
-import com.omkarnub.kanri.data.cloud.CloudBackupWorker
 import com.omkarnub.kanri.data.profile.UserProfilePreferences
 import com.omkarnub.kanri.data.security.SecurityPreferences
 import androidx.compose.runtime.CompositionLocalProvider
@@ -117,11 +103,8 @@ import com.omkarnub.kanri.ui.theme.KanriTheme
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.ui.notification.NotificationAccessHelper
 import com.omkarnub.kanri.ui.popup.OverlayPermissionHelper
-import com.omkarnub.kanri.ui.theme.DarkOffWhite
 import com.omkarnub.kanri.ui.theme.GoogleSansFlex
-import com.omkarnub.kanri.ui.theme.MonochromeBlack
 import com.omkarnub.kanri.ui.theme.ThemeMode
-import com.omkarnub.kanri.ui.theme.ThemePreferences
 import com.omkarnub.kanri.util.BatteryOptimizationHelper
 import com.omkarnub.kanri.util.SmsPermissionHelper
 import com.omkarnub.kanri.util.rememberKanriHaptics
@@ -169,7 +152,6 @@ fun OnboardingScreen(
     val haptics = rememberKanriHaptics()
     val coroutineScope = rememberCoroutineScope()
 
-    val cloudBackupPrefs = remember { CloudBackupPreferences.getInstance(context) }
     val securityPrefs = remember { SecurityPreferences.getInstance(context) }
     val isLight = true
 
@@ -335,8 +317,6 @@ fun OnboardingScreen(
             prefs.hasPromptedPostOnboardingSms = true
             BatteryOptimizationHelper.setPromptedOnce(context, true)
             prefs.hasCompletedOnboarding = true
-            cloudBackupPrefs.backupMode = BackupMode.OFFLINE
-            CloudBackupWorker.cancel(context)
             onComplete()
         }
     }

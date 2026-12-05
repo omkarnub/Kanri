@@ -10,7 +10,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import com.omkarnub.kanri.MainActivityDarkDark
 import com.omkarnub.kanri.R
 import com.omkarnub.kanri.service.QuickAddTileService
 import com.omkarnub.kanri.ui.theme.AppIconManager

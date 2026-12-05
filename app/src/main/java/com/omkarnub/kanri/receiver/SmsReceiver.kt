@@ -89,8 +89,6 @@ class SmsReceiver : BroadcastReceiver() {
                     TAG,
                     "Parsed SMS Transaction: Type=${parsed.type}, Amount=${parsed.amount}, Counterparty=${parsed.counterparty}, Bank=${parsed.bank}, Ref=${parsed.refNo}"
                 )
-            } else {
-                Log.i(TAG, "Parsed SMS transaction: type=${parsed.type}, source=${parsed.sourceType}")
             }
 
             val pendingResult = goAsync()
@@ -115,7 +113,9 @@ class SmsReceiver : BroadcastReceiver() {
                             val isDebit = entity.type.equals("DEBIT", ignoreCase = true)
                             val counterparty = entity.counterparty ?: entity.displayName ?: if (isDebit) "Expense" else "Income"
 
-                            Log.i(TAG, "Saved SMS transaction to Room DB with ID: $rowId")
+                            if (BuildConfig.DEBUG) {
+                                Log.i(TAG, "Saved SMS transaction to Room DB with ID: $rowId")
+                            }
 
                             // Developer debug toast & log
                             DevCaptureLogger.logCapture(

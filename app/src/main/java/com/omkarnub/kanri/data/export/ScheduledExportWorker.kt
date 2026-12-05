@@ -61,16 +61,6 @@ class ScheduledExportWorker(
                 return Result.retry()
             }
 
-            // If Cloud Backup mode is active, upload encrypted backup to Google Drive
-            val cloudPrefs = com.omkarnub.kanri.data.cloud.CloudBackupPreferences.getInstance(applicationContext)
-            if (cloudPrefs.backupMode == com.omkarnub.kanri.data.cloud.BackupMode.CLOUD && !cloudPrefs.accountEmail.isNullOrBlank()) {
-                try {
-                    com.omkarnub.kanri.data.cloud.CloudBackupManager.getInstance(applicationContext).performCloudBackup()
-                } catch (e: Exception) {
-                    Log.w(TAG, "Cloud backup during scheduled export failed: ${e.message}")
-                }
-            }
-
             fireCompletionNotification(pdfFile, range.label)
             if (com.omkarnub.kanri.BuildConfig.DEBUG) {
                 Log.d(TAG, "Scheduled export completed successfully: ${pdfFile.absolutePath}")

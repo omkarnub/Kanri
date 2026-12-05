@@ -5,11 +5,9 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
@@ -150,26 +148,6 @@ class UserProfilePreferences(context: Context) {
             saveBitmapInternal(bitmap)
         } catch (_: Exception) {
             false
-        }
-    }
-
-    suspend fun savePhotoFromUrl(url: String): Boolean = withContext(Dispatchers.IO) {
-        var connection: java.net.HttpURLConnection? = null
-        try {
-            connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                connectTimeout = 10000
-                readTimeout = 10000
-                doInput = true
-                connect()
-            }
-            val bitmap = connection.inputStream.use { inputStream ->
-                BitmapFactory.decodeStream(inputStream)
-            } ?: return@withContext false
-            saveBitmapInternal(bitmap)
-        } catch (_: Exception) {
-            false
-        } finally {
-            connection?.disconnect()
         }
     }
 

@@ -1,6 +1,5 @@
 package com.omkarnub.kanri.ui.lending
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

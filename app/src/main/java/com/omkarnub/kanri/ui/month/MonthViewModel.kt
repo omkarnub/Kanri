@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.omkarnub.kanri.data.db.KanriDatabase
-import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.ui.home.parseHexColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -224,21 +223,5 @@ class MonthViewModel(application: Application) : AndroidViewModel(application) {
         val cal = selectedCalendar.value.clone() as Calendar
         cal.add(Calendar.MONTH, 1)
         selectedCalendar.value = cal
-    }
-
-    companion object {
-        fun getEmojiForCategory(categoryName: String): String {
-            return when (categoryName.lowercase()) {
-                "food & dining" -> ""
-                "groceries" -> ""
-                "shopping" -> ""
-                "transport" -> ""
-                "bills & utilities" -> ""
-                "salary & income" -> ""
-                "health & medical" -> ""
-                "cash & atm" -> ""
-                else -> ""
-            }
-        }
     }
 }

@@ -1,11 +1,7 @@
 package com.omkarnub.kanri.ui.month
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,7 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import com.omkarnub.kanri.ui.common.GlassLevel
 import com.omkarnub.kanri.ui.common.KanriGlassCard
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -44,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import com.omkarnub.kanri.ui.home.formatCurrency
 import com.omkarnub.kanri.util.rememberKanriHaptics
 import java.util.Locale
-import kotlin.math.abs
 
 @Composable
 fun AllTimeTrendsView(

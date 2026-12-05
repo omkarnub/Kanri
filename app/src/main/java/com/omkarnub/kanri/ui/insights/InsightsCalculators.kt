@@ -7,7 +7,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.roundToLong
 data class IncomeHistoryRecord(
     val month: YearMonth,
     val amount: Double,

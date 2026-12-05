@@ -5,7 +5,6 @@ import com.omkarnub.kanri.data.db.TransactionEntity
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 
 data class RecurringCandidate(
     val title: String,

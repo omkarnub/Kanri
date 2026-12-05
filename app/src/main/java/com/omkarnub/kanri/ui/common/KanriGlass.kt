@@ -392,10 +392,16 @@ fun Modifier.kanriGlass(
 
         // Live Haze is reserved strictly for floating overlays (Dock / in-window Strong popup / EntrySheet)
         // when a scrolling-content HazeState is explicitly available.
-        val useLiveHaze = wantsBlur && overlayHaze != null &&
+        val activeOverlayHaze = if (
+            wantsBlur &&
             (level == GlassLevel.Dock || level == GlassLevel.Strong || level == GlassLevel.EntrySheet)
+        ) {
+            overlayHaze
+        } else {
+            null
+        }
 
-        val surfaceModifier = if (useLiveHaze && overlayHaze != null) {
+        val surfaceModifier = if (activeOverlayHaze != null) {
             val hazeBlur = when (level) {
                 GlassLevel.Dock -> (tokens.blurRadius * 0.75f).coerceIn(8.dp, 18.dp)
                 GlassLevel.Strong -> (tokens.blurRadius * 0.90f).coerceIn(10.dp, 22.dp)
@@ -426,7 +432,7 @@ fun Modifier.kanriGlass(
             this
                 .then(scaleModifier)
                 .clip(effectiveShape)
-                .hazeEffect(state = overlayHaze, style = hazeStyle) {
+                .hazeEffect(state = activeOverlayHaze, style = hazeStyle) {
                     inputScale = HazeInputScale.Fixed(0.35f)
                 }
                 .border(width = glassBorderWidth, brush = borderBrush, shape = effectiveShape)

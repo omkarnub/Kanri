@@ -49,7 +49,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -121,7 +120,7 @@ fun KanriFloatingDock(
         val pillShape = RoundedCornerShape(32.dp)
         val pillModifier = if (tokens != null) {
             val dockBlur = (tokens.blurRadius * 0.75f).coerceIn(0.dp, 18.dp)
-            val useHaze = isBlurCapable && hazeState != null && dockBlur > 0.dp
+            val activeHaze = if (isBlurCapable && dockBlur > 0.dp) hazeState else null
             val dockGradient = remember(tokens.dockTopSurface, tokens.dockBottomSurface) {
                 Brush.verticalGradient(listOf(tokens.dockTopSurface, tokens.dockBottomSurface))
             }
@@ -148,9 +147,9 @@ fun KanriFloatingDock(
                 }
                 .clip(pillShape)
                 .then(
-                    if (useHaze && hazeState != null) {
+                    if (activeHaze != null) {
                         Modifier
-                            .hazeEffect(state = hazeState, style = glassHazeStyle) {
+                            .hazeEffect(state = activeHaze, style = glassHazeStyle) {
                                 inputScale = HazeInputScale.Fixed(0.35f)
                             }
 
@@ -165,7 +164,7 @@ fun KanriFloatingDock(
                 )
         } else {
             val isDark = dockTheme.activeContentColor == DarkOffWhite
-            val useDarkFrost = isDark && isBlurCapable && hazeState != null
+            val activeDarkFrostHaze = if (isDark && isBlurCapable) hazeState else null
             val darkFrostStyle = remember {
                 HazeStyle(
                     backgroundColor = Color(0xFF161618).copy(alpha = 0.34f),
@@ -195,8 +194,8 @@ fun KanriFloatingDock(
                 }
                 .clip(pillShape)
                 .then(
-                    if (useDarkFrost && hazeState != null) {
-                        Modifier.hazeEffect(state = hazeState, style = darkFrostStyle) {
+                    if (activeDarkFrostHaze != null) {
+                        Modifier.hazeEffect(state = activeDarkFrostHaze, style = darkFrostStyle) {
                             inputScale = HazeInputScale.Fixed(0.35f)
                         }
                     } else {
@@ -452,7 +451,7 @@ private fun DockAddButton(
 
     val buttonModifier = if (tokens != null) {
         val dockBlur = (tokens.blurRadius * 0.75f).coerceIn(0.dp, 18.dp)
-        val useHaze = isBlurCapable && hazeState != null && dockBlur > 0.dp
+        val activeFabHaze = if (isBlurCapable && dockBlur > 0.dp) hazeState else null
         val dockGradient = remember(tokens.dockTopSurface, tokens.dockBottomSurface) {
             Brush.verticalGradient(listOf(tokens.dockTopSurface, tokens.dockBottomSurface))
         }
@@ -475,9 +474,9 @@ private fun DockAddButton(
             }
             .clip(CircleShape)
             .then(
-                if (useHaze && hazeState != null) {
+                if (activeFabHaze != null) {
                     Modifier
-                        .hazeEffect(state = hazeState, style = glassHazeStyle) {
+                        .hazeEffect(state = activeFabHaze, style = glassHazeStyle) {
                             inputScale = HazeInputScale.Fixed(0.35f)
                         }
 
@@ -496,7 +495,7 @@ private fun DockAddButton(
             )
     } else {
         val isDark = dockTheme.activeContentColor == DarkOffWhite
-        val useDarkFrost = isDark && isBlurCapable && hazeState != null
+        val activeDarkFabHaze = if (isDark && isBlurCapable) hazeState else null
         val darkFrostStyle = remember {
             HazeStyle(
                 backgroundColor = Color(0xFF161618).copy(alpha = 0.34f),
@@ -522,8 +521,8 @@ private fun DockAddButton(
             }
             .clip(CircleShape)
             .then(
-                if (useDarkFrost && hazeState != null) {
-                    Modifier.hazeEffect(state = hazeState, style = darkFrostStyle) {
+                if (activeDarkFabHaze != null) {
+                    Modifier.hazeEffect(state = activeDarkFabHaze, style = darkFrostStyle) {
                         inputScale = HazeInputScale.Fixed(0.35f)
                     }
                 } else {

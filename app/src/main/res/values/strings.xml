@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">Kanri</string>
-    <!-- Google Sign-In: Replace with your Web Application Client ID from Google Cloud Console -->
-    <string name="google_web_client_id">17780156416-fjke0vo6lf1uqfmjce9vg6rqbf4qclmm.apps.googleusercontent.com</string>
 
     <!-- 12 Pixel DotTiles Widgets -->
     <string name="widget_today_name">Today Spend</string>
@@ -57,45 +55,6 @@
     <!-- Onboarding Hero Redesign Strings -->
     <string name="onboarding_get_started">Get started</string>
     <string name="onboarding_privacy_link">How does Kanri stay private?</string>
-    <string name="onboarding_bank_sender">BANK</string>
-    <string name="onboarding_timestamp_now">now</string>
-
-    <!-- Demo Scenarios -->
-    <string name="onboarding_demo_sms_1">Rs.250.00 debited from A/c XX1234 on 11-Oct. UPI to Chai Point. Avl Bal hidden.</string>
-    <string name="onboarding_demo_payee_1">Chai Point</string>
-    <string name="onboarding_demo_category_1">Food and Drinks</string>
-    <string name="onboarding_demo_source_1">UPI</string>
-    <string name="onboarding_demo_semantics_1">Demo: a bank message about a ₹250 payment becomes a tracked expense in Kanri.</string>
-
-    <string name="onboarding_demo_sms_2">Rs.1,200.00 credited to A/c XX1234. UPI from Aarav K.</string>
-    <string name="onboarding_demo_payee_2">Aarav K</string>
-    <string name="onboarding_demo_category_2">Received</string>
-    <string name="onboarding_demo_source_2">UPI</string>
-    <string name="onboarding_demo_semantics_2">Demo: a bank message about a ₹1,200 credit becomes tracked income in Kanri.</string>
-
-    <string name="onboarding_demo_sms_3">Rs.500.00 withdrawn at ATM. A/c XX1234.</string>
-    <string name="onboarding_demo_payee_3">ATM withdrawal</string>
-    <string name="onboarding_demo_category_3">Cash</string>
-    <string name="onboarding_demo_source_3">ATM</string>
-    <string name="onboarding_demo_semantics_3">Demo: a bank message about a ₹500 ATM withdrawal becomes tracked cash in Kanri.</string>
-
-    <string name="onboarding_demo_sms_4">Rs.199.00 debited from A/c XX1234. UPI to Swiggy. Avl Bal hidden.</string>
-    <string name="onboarding_demo_payee_4">Swiggy</string>
-    <string name="onboarding_demo_category_4">Food and Drinks</string>
-    <string name="onboarding_demo_source_4">UPI</string>
-    <string name="onboarding_demo_semantics_4">Demo: a Swiggy food order detected and categorised automatically.</string>
-
-    <string name="onboarding_demo_sms_5">Rs.45,000.00 credited to A/c XX1234. NEFT from Infosys Ltd. Salary Oct.</string>
-    <string name="onboarding_demo_payee_5">Infosys Ltd</string>
-    <string name="onboarding_demo_category_5">Salary</string>
-    <string name="onboarding_demo_source_5">NEFT</string>
-    <string name="onboarding_demo_semantics_5">Demo: a salary credit auto-tracked as income in Kanri.</string>
-
-    <string name="onboarding_demo_sms_6">Rs.349.00 debited from A/c XX1234. UPI to Jio Recharge. Avl Bal hidden.</string>
-    <string name="onboarding_demo_payee_6">Jio Recharge</string>
-    <string name="onboarding_demo_category_6">Utilities</string>
-    <string name="onboarding_demo_source_6">UPI</string>
-    <string name="onboarding_demo_semantics_6">Demo: a mobile recharge payment tracked and categorised as Utilities.</string>
 
     <!-- Privacy Sheet -->
     <string name="onboarding_privacy_title">Private by design</string>

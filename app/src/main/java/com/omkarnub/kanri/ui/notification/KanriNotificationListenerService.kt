@@ -58,7 +58,9 @@ class KanriNotificationListenerService : NotificationListenerService() {
          */
         fun rebindService(context: Context) {
             val componentName = ComponentName(context, KanriNotificationListenerService::class.java)
-            Log.i(TAG, "Requesting rebind for NotificationListenerService: $componentName")
+            if (BuildConfig.DEBUG) {
+                Log.i(TAG, "Requesting rebind for NotificationListenerService: $componentName")
+            }
 
             try {
                 requestRebind(componentName)
@@ -94,7 +96,9 @@ class KanriNotificationListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
-        Log.i(TAG, "KanriNotificationListenerService connected successfully to Android NotificationManager")
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "KanriNotificationListenerService connected successfully to Android NotificationManager")
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -128,8 +132,8 @@ class KanriNotificationListenerService : NotificationListenerService() {
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
 
-        if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-            if (BuildConfig.DEBUG) Log.d(TAG, "Intercepted payment notification from $packageName")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Intercepted payment notification from $packageName")
         }
 
         serviceScope.launch(Dispatchers.IO) {
@@ -177,8 +181,6 @@ class KanriNotificationListenerService : NotificationListenerService() {
                         TAG,
                         "Parsed Incoming Notification: Type=${parsed.type}, Amount=${parsed.amount}, Counterparty=${parsed.counterparty}, Bank=${parsed.bank}, Ref=${parsed.refNo}"
                     )
-                } else {
-                    Log.i(TAG, "Parsed incoming notification: type=${parsed.type}, source=${parsed.sourceType}")
                 }
 
                 val db = KanriDatabase.getDatabase(applicationContext)
@@ -195,7 +197,9 @@ class KanriNotificationListenerService : NotificationListenerService() {
                 when (result) {
                     is DeduplicationResult.Inserted -> {
                         val counterparty = result.entity.counterparty ?: "Income"
-                        Log.i(TAG, "Successfully recorded incoming payment from notification with ID: ${result.id}")
+                        if (BuildConfig.DEBUG) {
+                            Log.i(TAG, "Successfully recorded incoming payment from notification with ID: ${result.id}")
+                        }
 
                         // Dev build toast & log
                         DevCaptureLogger.logCapture(
@@ -245,9 +249,7 @@ class KanriNotificationListenerService : NotificationListenerService() {
                         KanriWidgetsUpdater.updateAllWidgets(applicationContext)
                     }
                     is DeduplicationResult.Enriched -> {
-                        if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                            if (BuildConfig.DEBUG) Log.i(TAG, "Notification enriched existing transaction ${result.id}")
-                        } else {
+                        if (BuildConfig.DEBUG) {
                             Log.i(TAG, "Notification enriched existing transaction ${result.id}")
                         }
                         DevCaptureLogger.logDeduplicationMerge(

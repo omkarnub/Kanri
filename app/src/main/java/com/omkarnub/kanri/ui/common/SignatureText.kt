@@ -1,6 +1,5 @@
 package com.omkarnub.kanri.ui.common
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
 import android.graphics.PathMeasure as AndroidPathMeasure

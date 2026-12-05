@@ -146,20 +146,6 @@ class KokonutComponentsTest {
             val actual = tearStickSlip(pull)
             assertEquals("stickSlip failed for $pull", expected, actual, 0.001f)
         }
-
-        // 6. Farthest corner tests
-        val cornerArray = root.getJSONArray("farthestCorner")
-        for (i in 0 until cornerArray.length()) {
-            val item = cornerArray.getJSONObject(i)
-            val at = item.getJSONObject("at")
-            val ox = at.getDouble("x").toFloat()
-            val oy = at.getDouble("y").toFloat()
-            val w = item.getDouble("w").toFloat()
-            val h = item.getDouble("h").toFloat()
-            val expected = item.getDouble("output").toFloat()
-            val actual = spoilerFarthestCorner(Offset(ox, oy), w, h)
-            assertEquals("farthestCorner failed", expected, actual, 0.01f)
-        }
     }
 
     @Test

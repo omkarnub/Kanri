@@ -1,7 +1,6 @@
 package com.omkarnub.kanri.ui.lending
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -10,14 +9,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.data.db.LendingEntity
 import com.omkarnub.kanri.data.db.LendingWithRepayments
 import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.data.lending.LendingTransactionSyncHelper
-import com.omkarnub.kanri.ui.common.LocalHazeState
 import kotlinx.coroutines.launch
 import java.util.Calendar
 

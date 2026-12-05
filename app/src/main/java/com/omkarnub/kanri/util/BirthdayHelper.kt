@@ -8,11 +8,9 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.omkarnub.kanri.MainActivityDarkDark
 import com.omkarnub.kanri.R
 import com.omkarnub.kanri.data.profile.UserProfilePreferences
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
 

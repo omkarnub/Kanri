@@ -1,9 +1,7 @@
 package com.omkarnub.kanri.ui.common.kokonut
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,7 +33,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +52,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,8 +62,6 @@ import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.util.CurrencyUtils
 import com.omkarnub.kanri.util.rememberKanriHaptics
 import kotlinx.coroutines.isActive
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -76,7 +69,6 @@ import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * 1:1 Port of Kokonut UI Spending Ring (A1. spending-ring.tsx)
@@ -196,9 +188,6 @@ fun getKokonutPalette(): List<Color> {
         }
     }
 }
-
-private val currencyFormatter2 = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.US))
-private val currencyFormatter0 = DecimalFormat("#,##0", DecimalFormatSymbols(Locale.US))
 
 fun formatMoney2(amount: Double): String = CurrencyUtils.formatCurrency(amount, includeDecimals = true)
 fun formatMoney0(amount: Double): String = CurrencyUtils.formatCurrency(amount, includeDecimals = false)

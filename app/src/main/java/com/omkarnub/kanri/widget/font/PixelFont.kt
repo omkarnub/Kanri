@@ -7,8 +7,6 @@ import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import com.omkarnub.kanri.R
 import com.omkarnub.kanri.widget.core.PixelTheme
-import java.util.Locale
-import kotlin.math.abs
 
 /**
  * Pixel typography engine for Kanri DotTiles widgets.

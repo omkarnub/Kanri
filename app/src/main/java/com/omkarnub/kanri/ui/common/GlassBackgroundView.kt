@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -52,8 +51,6 @@ import com.omkarnub.kanri.ui.common.agsl.AgslShaderLibrary
 import com.omkarnub.kanri.ui.theme.GlassCapabilities
 import com.omkarnub.kanri.ui.theme.KanriMotion
 import com.omkarnub.kanri.ui.theme.ThemePreferences
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 enum class GlassBackgroundType(val id: String, val displayName: String, val fileName: String) {
     PIXEL_KITCHEN("pixel_kitchen", "Pixel Kitchen", "pixel_kitchen.html"),
@@ -272,9 +269,7 @@ fun GlassShaderBackground(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false)
-                        }
+                        setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false)
                         overScrollMode = View.OVER_SCROLL_NEVER
                         settings.apply {
                             javaScriptEnabled = true

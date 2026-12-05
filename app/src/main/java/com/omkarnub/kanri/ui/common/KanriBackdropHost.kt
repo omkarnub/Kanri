@@ -124,7 +124,7 @@ fun KanriBackdropHost(
                         backdropHolder.blurredLayer != null &&
                         backdropHolder.hostWidthPx == hostW &&
                         backdropHolder.hostHeightPx == hostH
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canReuseAgslBlur) {
+                    if (!canReuseAgslBlur) {
                         val bw = (hostW * NATIVE_BLUR_LAYER_SCALE).toInt().coerceAtLeast(16)
                         val bh = (hostH * NATIVE_BLUR_LAYER_SCALE).toInt().coerceAtLeast(16)
                         val scaledBlur = blurRadiusPx * NATIVE_BLUR_LAYER_SCALE

@@ -523,20 +523,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
 
 
-    fun confirmReview(transactionId: Long) {
-        viewModelScope.launch {
-            transactionDao.clearReviewFlag(transactionId)
-            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
-        }
-    }
-
-    fun confirmAllReviews() {
-        viewModelScope.launch {
-            transactionDao.clearAllReviewFlags()
-            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
-        }
-    }
-
     fun setLastCelebratedMilestone(milestone: Int) {
         viewModelScope.launch {
             streakDataStore.setLastCelebratedMilestone(milestone)
@@ -753,14 +739,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _recentlyDeletedTransaction = MutableStateFlow<TransactionEntity?>(null)
     val recentlyDeletedTransaction: StateFlow<TransactionEntity?> = _recentlyDeletedTransaction.asStateFlow()
-
-    fun deleteTransaction(transaction: TransactionEntity) {
-        viewModelScope.launch {
-            _recentlyDeletedTransaction.value = transaction
-            transactionDao.delete(transaction)
-            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(getApplication())
-        }
-    }
 
     fun deleteTransactionById(transactionId: Long) {
         viewModelScope.launch {

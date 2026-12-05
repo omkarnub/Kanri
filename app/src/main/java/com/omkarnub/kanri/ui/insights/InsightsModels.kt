@@ -391,25 +391,6 @@ data class SuggestedBudgetData(
 )
 
 // -----------------------------------------------------------------------------
-// 5.16 Personal Records Models
-// -----------------------------------------------------------------------------
-
-@Immutable
-data class PersonalRecordsData(
-    val highestSpendMonth: Pair<YearMonth, Double>?,
-    val lowestSpendMonth: Pair<YearMonth, Double>?,
-    val highestIncomeMonth: Pair<YearMonth, Double>?,
-    val bestSavingsMonth: Pair<YearMonth, Double>?,
-    val longestNoSpendStreakDays: Int,
-    val longestStreakDateRange: String,
-    val currentNoSpendStreakDays: Int,
-    val biggestSingleExpense: Triple<Double, String, LocalDate>?,
-    val highestSpendDay: Pair<LocalDate, Double>?,
-    val mostTransactionsInOneDay: Pair<LocalDate, Int>?,
-    val newRecordsBroken: Set<String>
-)
-
-// -----------------------------------------------------------------------------
 // 5.17 Year Heatmap Models
 // -----------------------------------------------------------------------------
 
@@ -480,33 +461,6 @@ data class DaySpendPoint(
     val cumulative: Double,
     val daily: Double
 )
-
-// -----------------------------------------------------------------------------
-// 5.19 Split Expenses Summary Models
-// -----------------------------------------------------------------------------
-
-@Immutable
-data class SplitPendingPerson(
-    val name: String,
-    val pendingAmount: Double,
-    val splitCount: Int
-)
-
-@Immutable
-data class SplitExpensesSummaryData(
-    val billsPaidByMeTotal: Double,
-    val myOwnShareTotal: Double,
-    val othersOweMeTotal: Double,
-    val recoveredTotal: Double,
-    val pendingTotal: Double,
-    val splitEventsCount: Int,
-    val averageParticipants: Double,
-    val billsPaidByOthersTotal: Double,
-    val myBorrowedSharePending: Double,
-    val topPendingPeople: List<SplitPendingPerson>
-)
-
-typealias SplitExpensesData = SplitExpensesSummaryData
 
 // -----------------------------------------------------------------------------
 // 5.20 Monthly Recap Models

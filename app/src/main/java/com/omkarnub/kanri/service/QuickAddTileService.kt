@@ -6,7 +6,6 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.omkarnub.kanri.MainActivityDarkDark
 import com.omkarnub.kanri.R
 import com.omkarnub.kanri.widget.KanriWidgetActions
 

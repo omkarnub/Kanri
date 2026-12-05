@@ -8,7 +8,6 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.omkarnub.kanri.MainActivityDarkDark
 import com.omkarnub.kanri.R
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.util.CurrencyUtils

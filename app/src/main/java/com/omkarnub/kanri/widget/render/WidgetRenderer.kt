@@ -3,10 +3,8 @@ package com.omkarnub.kanri.widget.render
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
 import com.omkarnub.kanri.widget.core.ClimateStatus
 import com.omkarnub.kanri.widget.core.PacingStatus
 import com.omkarnub.kanri.widget.core.PixelTheme
@@ -26,7 +24,6 @@ import com.omkarnub.kanri.widget.core.WidgetState
 import com.omkarnub.kanri.widget.font.PixelFont
 import com.omkarnub.kanri.widget.visuals.DotVisuals
 import kotlin.math.abs
-import kotlin.math.sin
 
 /**
  * Pure Canvas renderer for all 12 Kanri Pixel DotTiles widgets.
@@ -44,15 +41,7 @@ object WidgetRenderer {
         }
     }
 
-    private val terrainPaintLocal = ThreadLocal.withInitial {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PixelTheme.COLOR_DOT_DIM_INT
-            style = Paint.Style.FILL
-        }
-    }
-
     private val bgPaint: Paint get() = bgPaintLocal.get()!!
-    private val terrainPaint: Paint get() = terrainPaintLocal.get()!!
 
     /**
      * Renders [state] to [canvas] within ([widthPx], [heightPx]).

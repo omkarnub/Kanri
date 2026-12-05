@@ -54,8 +54,6 @@ import com.omkarnub.kanri.R
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.data.db.CounterpartyCategoryMapEntity
 import com.omkarnub.kanri.data.db.KanriDatabase
-import com.omkarnub.kanri.data.db.LendingEntity
-import com.omkarnub.kanri.ui.home.formatCurrency
 import android.util.Log
 import com.omkarnub.kanri.ui.theme.KanriMotion
 import com.omkarnub.kanri.ui.theme.KanriTheme

@@ -144,16 +144,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         _filterState.update { it.copy(datePreset = preset) }
     }
 
-    fun setCustomDateRange(start: Long?, end: Long?) {
-        _filterState.update {
-            it.copy(
-                customStartDate = start,
-                customEndDate = end,
-                datePreset = DateRangePreset.CUSTOM
-            )
-        }
-    }
-
     fun toggleCategory(categoryId: Long) {
         _filterState.update { current ->
             val set = current.selectedCategoryIds.toMutableSet()
@@ -181,10 +171,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             }
             current.copy(selectedSourceTypes = set)
         }
-    }
-
-    fun clearSourceTypes() {
-        _filterState.update { it.copy(selectedSourceTypes = emptySet()) }
     }
 
     fun setAmountPreset(preset: AmountRangePreset, customMin: Double? = null, customMax: Double? = null) {

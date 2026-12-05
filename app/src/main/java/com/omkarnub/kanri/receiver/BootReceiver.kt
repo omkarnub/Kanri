@@ -32,7 +32,9 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
-        Log.i(TAG, "Boot broadcast received with action: $action")
+        if (com.omkarnub.kanri.BuildConfig.DEBUG) {
+            Log.i(TAG, "Boot broadcast received with action: $action")
+        }
 
         if (action == Intent.ACTION_BOOT_COMPLETED ||
             action == "android.intent.action.QUICKBOOT_POWERON" ||
@@ -60,7 +62,9 @@ class BootReceiver : BroadcastReceiver() {
                         // 4. Refresh all glanceable home screen widgets
                         KanriWidgetsUpdater.updateAllWidgets(appContext)
 
-                        Log.i(TAG, "Successfully re-initialized Kanri background monitors on boot.")
+                        if (com.omkarnub.kanri.BuildConfig.DEBUG) {
+                            Log.i(TAG, "Successfully re-initialized Kanri background monitors on boot.")
+                        }
                     }
                 } catch (ce: CancellationException) {
                     throw ce

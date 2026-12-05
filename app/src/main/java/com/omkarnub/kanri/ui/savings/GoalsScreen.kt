@@ -3,7 +3,6 @@ package com.omkarnub.kanri.ui.savings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,18 +18,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import com.omkarnub.kanri.ui.common.KanriDropdownMenu
 import com.omkarnub.kanri.ui.common.KanriDropdownMenuItem
 import androidx.compose.material3.Icon
@@ -59,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.util.rememberKanriHaptics
-import com.omkarnub.kanri.data.db.SavingsGoalContributionEntity
 import com.omkarnub.kanri.data.db.SavingsGoalEntity
 import com.omkarnub.kanri.ui.theme.GoogleSansFlex
 import com.omkarnub.kanri.ui.theme.Panchang
@@ -67,7 +62,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 import androidx.compose.animation.AnimatedVisibility

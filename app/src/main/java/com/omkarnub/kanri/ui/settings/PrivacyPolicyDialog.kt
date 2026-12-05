@@ -2,7 +2,6 @@ package com.omkarnub.kanri.ui.settings
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,11 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
@@ -33,20 +28,14 @@ import com.omkarnub.kanri.ui.common.KanriGlassCard
 import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import com.omkarnub.kanri.ui.common.kanriPrimaryButtonColors
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -120,8 +109,6 @@ fun PrivacyPolicyDialog(
                     ) {
                         PolicyBadgeRow(icon = Icons.Default.VisibilityOff, text = "Zero Trackers & Zero Analytics SDKs")
                         PolicyBadgeRow(icon = Icons.Default.Lock, text = "100% On-Device Financial Storage")
-                        PolicyBadgeRow(icon = Icons.Default.CloudDone, text = "drive.file Scope Only (No General Access)")
-                        PolicyBadgeRow(icon = Icons.Default.CheckCircle, text = "Client-Side Encrypted Google Backup")
                     }
                 }
 
@@ -159,25 +146,19 @@ fun PrivacyPolicyDialog(
 
                 PermissionCard(
                     permissionName = "INTERNET",
-                    purpose = "Optional Google Drive Backup",
-                    detail = "Only active when Cloud Backup is chosen. Connects directly to Google Drive API with zero intermediary proxy servers."
+                    purpose = "Optional App Update Checks",
+                    detail = "Used only when checking GitHub Releases for newer APK versions. Financial data never leaves your device."
                 )
 
-                // Section 3: Google Drive & drive.file Scope
+                // Section 3: Telemetry & Third Parties
                 PolicySection(
-                    title = "3. Google Drive 'drive.file' Scope",
-                    body = "When Cloud Backup is enabled, Kanri requests strictly the restricted 'drive.file' scope. This ensures Kanri can ONLY read and write its own encrypted backup file (kanri_backup.enc). Kanri CANNOT view, list, or access your photos, documents, or any other files on your Google Drive."
-                )
-
-                // Section 4: Telemetry & Third Parties
-                PolicySection(
-                    title = "4. Zero Third-Party Telemetry",
+                    title = "3. Zero Third-Party Telemetry",
                     body = "Kanri contains ZERO advertising SDKs (no AdMob) and ZERO analytics platforms (no Firebase Analytics, Google Analytics, or Facebook SDK). Local crash diagnostics remain exclusively on your device."
                 )
 
-                // Section 5: Data Deletion & Exports
+                // Section 4: Data Deletion & Exports
                 PolicySection(
-                    title = "5. User Deletion & Export Rights",
+                    title = "4. User Deletion & Export Rights",
                     body = "You have full ownership of your data. You can export complete records anytime as JSON, PDF, or CSV. You can also permanently wipe all databases and profile data with 1 tap via Settings > Danger Zone > Reset All Data."
                 )
 

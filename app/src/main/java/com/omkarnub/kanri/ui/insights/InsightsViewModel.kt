@@ -3,13 +3,11 @@
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.omkarnub.kanri.data.budget.BudgetCalculator
 import com.omkarnub.kanri.data.db.BudgetEntity
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.data.db.CounterpartyCategoryMapEntity
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.data.db.TransactionEntity
-import com.omkarnub.kanri.data.db.TransactionWithCategory
 import com.omkarnub.kanri.ui.home.formatCurrency
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
@@ -25,13 +23,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,9 +47,6 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
 
     private val _mode = MutableStateFlow(InsightsMode.EXPENSE)
     val mode: StateFlow<InsightsMode> = _mode.asStateFlow()
-
-    private val _smallSpendsThreshold = MutableStateFlow(100.0)
-    val smallSpendsThreshold: StateFlow<Double> = _smallSpendsThreshold.asStateFlow()
 
     private val _yearHeatmapYear = MutableStateFlow(LocalDate.now().year)
     val yearHeatmapYear: StateFlow<Int> = _yearHeatmapYear.asStateFlow()
@@ -84,12 +76,6 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
             _range.value = InsightsRange.Month(current.yearMonth.plusMonths(1))
         }
     }
-
-    fun setSmallSpendsThreshold(threshold: Double) {
-        _smallSpendsThreshold.value = threshold
-    }
-
-    fun setSmallSpendThreshold(threshold: Double) = setSmallSpendsThreshold(threshold)
 
     fun setYearHeatmapYear(year: Int) {
         _yearHeatmapYear.value = year
@@ -711,143 +697,6 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
 
     // -------------------------------------------------------------------------
-    // 5.12 Weekend vs Weekday Split State
-    // -------------------------------------------------------------------------
-    val weekendVsWeekdayState: StateFlow<SectionState<WeekendVsWeekdayData>> = combine(_range, _mode) { range, mode ->
-        range to mode
-    }.flatMapLatest { (range, mode) ->
-        flow {
-            if (mode != InsightsMode.EXPENSE) {
-                emit(SectionState.Empty("Weekend vs Weekday split applies to Expense mode"))
-                return@flow
-            }
-
-            emit(SectionState.Loading)
-            val window = InsightsPeriods.calculateRangeWindow(range)
-            val transactions = transactionDao.getTransactionsWithCategoryBetweenSync(window.startMillis, window.endMillis)
-                .filter { it.transaction.type.equals("DEBIT", ignoreCase = true) }
-
-            if (transactions.isEmpty()) {
-                emit(SectionState.Empty("No expenses in this period"))
-                return@flow
-            }
-
-            var weekdayTotal = 0.0
-            var weekendTotal = 0.0
-            val weekdayCatSpends = mutableMapOf<String, Double>()
-            val weekendCatSpends = mutableMapOf<String, Double>()
-
-            val zone = ZoneId.systemDefault()
-            val weekdayDates = mutableSetOf<LocalDate>()
-            val weekendDates = mutableSetOf<LocalDate>()
-
-            for (item in transactions) {
-                val date = Instant.ofEpochMilli(item.transaction.timestamp).atZone(zone).toLocalDate()
-                val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
-                val catName = item.category?.name ?: "Uncategorized"
-
-                if (isWeekend) {
-                    weekendTotal += item.transaction.amount
-                    weekendDates.add(date)
-                    weekendCatSpends[catName] = (weekendCatSpends[catName] ?: 0.0) + item.transaction.amount
-                } else {
-                    weekdayTotal += item.transaction.amount
-                    weekdayDates.add(date)
-                    weekdayCatSpends[catName] = (weekdayCatSpends[catName] ?: 0.0) + item.transaction.amount
-                }
-            }
-
-            // Count total calendar weekdays and weekend days in range
-            var cur = window.startDate
-            var totalWeekdays = 0
-            var totalWeekendDays = 0
-            while (!cur.isAfter(window.endDate)) {
-                if (cur.dayOfWeek == DayOfWeek.SATURDAY || cur.dayOfWeek == DayOfWeek.SUNDAY) {
-                    totalWeekendDays++
-                } else {
-                    totalWeekdays++
-                }
-                cur = cur.plusDays(1)
-            }
-
-            if (totalWeekdays == 0 || totalWeekendDays == 0) {
-                emit(SectionState.Empty("Requires at least one weekday and one weekend day"))
-                return@flow
-            }
-
-            val topWeekdayCat = weekdayCatSpends.maxByOrNull { it.value }?.key
-            val topWeekendCat = weekendCatSpends.maxByOrNull { it.value }?.key
-
-            val result = InsightsCalculators.calculateWeekendWeekday(
-                weekdayTotal = weekdayTotal,
-                weekdayDays = totalWeekdays,
-                weekendTotal = weekendTotal,
-                weekendDays = totalWeekendDays,
-                weekdayTopCategory = topWeekdayCat,
-                weekendTopCategory = topWeekendCat
-            )
-
-            if (result != null) {
-                emit(SectionState.Data(result))
-            } else {
-                emit(SectionState.Empty("Insufficient data"))
-            }
-        }.flowOn(Dispatchers.IO)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
-
-    // -------------------------------------------------------------------------
-    // 5.13 Small Spends Total State
-    // -------------------------------------------------------------------------
-    val smallSpendsState: StateFlow<SectionState<SmallSpendsData>> = combine(_range, _mode, _smallSpendsThreshold) { range, mode, threshold ->
-        Triple(range, mode, threshold)
-    }.flatMapLatest { (range, mode, threshold) ->
-        flow {
-            if (mode != InsightsMode.EXPENSE) {
-                emit(SectionState.Empty("Small spends apply to Expense mode"))
-                return@flow
-            }
-
-            emit(SectionState.Loading)
-            val window = InsightsPeriods.calculateRangeWindow(range)
-            val debits = transactionDao.getTransactionsByTypeBetweenSync("DEBIT", window.startMillis, window.endMillis)
-            val totalSpend = debits.sumOf { it.amount }
-
-            val smallSpends = debits.filter { it.amount < threshold }
-            if (smallSpends.isEmpty()) {
-                emit(SectionState.Empty("No small payments in this range"))
-                return@flow
-            }
-
-            val smallTotal = smallSpends.sumOf { it.amount }
-            val count = smallSpends.size
-            val avg = smallTotal / count
-            val pct = if (totalSpend > 0) (smallTotal / totalSpend) * 100.0 else 0.0
-
-            val topPayees = smallSpends
-                .groupBy { it.displayName?.takeIf { n -> n.isNotBlank() } ?: it.counterparty ?: "Other" }
-                .map { (name, list) -> SmallSpendPayee(name, list.size, list.sumOf { it.amount }) }
-                .sortedByDescending { it.total }
-                .take(3)
-
-            val yearlyPace = InsightsCalculators.calculateSmallSpendsPace(smallTotal, window.daysCount)
-
-            emit(
-                SectionState.Data(
-                    SmallSpendsData(
-                        threshold = threshold,
-                        totalAmount = smallTotal,
-                        count = count,
-                        averageAmount = avg,
-                        percentOfTotalSpend = pct,
-                        topPayees = topPayees,
-                        yearlyPaceAmount = yearlyPace
-                    )
-                )
-            )
-        }.flowOn(Dispatchers.IO)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
-
-    // -------------------------------------------------------------------------
     // 5.14 Income Sources State
     // -------------------------------------------------------------------------
     val incomeSourcesState: StateFlow<SectionState<IncomeSourcesData>> = combine(_range, _mode) { range, mode ->
@@ -938,199 +787,6 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
 
     // -------------------------------------------------------------------------
-    // 5.15 Suggested Budget State
-    // -------------------------------------------------------------------------
-    val suggestedBudgetState: StateFlow<SectionState<SuggestedBudgetData>> = combine(_range, _mode) { range, mode ->
-        range to mode
-    }.flatMapLatest { (range, mode) ->
-        flow {
-            if (range !is InsightsRange.Month || mode != InsightsMode.EXPENSE) {
-                emit(SectionState.Empty("Suggested budget appears in Month Expense view"))
-                return@flow
-            }
-
-            val now = LocalDate.now()
-            if (range.yearMonth != YearMonth.from(now)) {
-                emit(SectionState.Empty("Suggestions apply to the current active month"))
-                return@flow
-            }
-
-            emit(SectionState.Loading)
-
-            // Needs at least 2 completed months of history
-            val m1 = range.yearMonth.minusMonths(1)
-            val m2 = range.yearMonth.minusMonths(2)
-            val m3 = range.yearMonth.minusMonths(3)
-
-            val w1 = InsightsPeriods.calculateRangeWindow(InsightsRange.Month(m1))
-            val w2 = InsightsPeriods.calculateRangeWindow(InsightsRange.Month(m2))
-            val w3 = InsightsPeriods.calculateRangeWindow(InsightsRange.Month(m3))
-
-            val sp1 = transactionDao.getCategorySpendAggregates("DEBIT", w1.startMillis, w1.endMillis)
-            val sp2 = transactionDao.getCategorySpendAggregates("DEBIT", w2.startMillis, w2.endMillis)
-            val sp3 = transactionDao.getCategorySpendAggregates("DEBIT", w3.startMillis, w3.endMillis)
-
-            val monthsCount = (if (sp1.isNotEmpty()) 1 else 0) + (if (sp2.isNotEmpty()) 1 else 0) + (if (sp3.isNotEmpty()) 1 else 0)
-            if (monthsCount < 2) {
-                emit(SectionState.Empty("Needs 2 full months of history"))
-                return@flow
-            }
-
-            val categories = categoryDao.getAllCategoriesSync().associateBy { it.id }
-            val currentMonthKey = "%04d-%02d".format(range.yearMonth.year, range.yearMonth.monthValue)
-            val currentCatBudgets = budgetDao.getCategoryBudgetsForMonthSync("$currentMonthKey:cat:%")
-                .associate {
-                    val cid = it.monthKey.substringAfterLast(":").toLongOrNull()
-                    cid to it.monthlyLimit
-                }
-
-            val allCatIds = (sp1.mapNotNull { it.categoryId } + sp2.mapNotNull { it.categoryId } + sp3.mapNotNull { it.categoryId }).distinct()
-
-            val rows = mutableListOf<SuggestedCategoryRow>()
-            var overallSuggested = 0.0
-
-            for (catId in allCatIds) {
-                val cat = categories[catId] ?: continue
-                val s1 = sp1.find { it.categoryId == catId }?.totalAmount ?: 0.0
-                val s2 = sp2.find { it.categoryId == catId }?.totalAmount ?: 0.0
-                val s3 = sp3.find { it.categoryId == catId }?.totalAmount ?: 0.0
-
-                val history = listOf(s3, s2, s1).filter { it > 0.0 }
-                if (history.isEmpty()) continue
-
-                val suggested = InsightsCalculators.calculateSuggestedCategoryBudget(history)
-                val avg = history.average()
-                val current = currentCatBudgets[catId]
-
-                overallSuggested += suggested
-                rows.add(
-                    SuggestedCategoryRow(
-                        categoryId = catId,
-                        categoryName = cat.name,
-                        categoryIconName = cat.iconName,
-                        threeMonthAverage = avg,
-                        currentBudget = current,
-                        suggestedBudget = suggested
-                    )
-                )
-            }
-
-            val overallCurrent = budgetDao.getBudgetForMonthSync(currentMonthKey)?.monthlyLimit
-
-            emit(
-                SectionState.Data(
-                    SuggestedBudgetData(
-                        categories = rows.sortedByDescending { it.suggestedBudget },
-                        overallCurrentBudget = overallCurrent,
-                        overallSuggestedBudget = overallSuggested,
-                        completedMonthsAvailable = monthsCount
-                    )
-                )
-            )
-        }.flowOn(Dispatchers.IO)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
-
-    // -------------------------------------------------------------------------
-    // 5.16 Personal Records State
-    // -------------------------------------------------------------------------
-    val personalRecordsState: StateFlow<SectionState<PersonalRecordsData>> = flow {
-        emit(SectionState.Loading)
-        val allTx = transactionDao.getAllTransactionsSync().filter { !it.isDuplicate }
-
-        if (allTx.isEmpty()) {
-            emit(SectionState.Empty("Records appear after your first full month"))
-            return@flow
-        }
-
-        val zone = ZoneId.systemDefault()
-        val debits = allTx.filter { it.type.equals("DEBIT", ignoreCase = true) }
-        val credits = allTx.filter { it.type.equals("CREDIT", ignoreCase = true) }
-
-        // Monthly debits & credits
-        val monthlyDebits = debits.groupBy {
-            val dt = Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate()
-            YearMonth.from(dt)
-        }.mapValues { it.value.sumOf { tx -> tx.amount } }
-
-        val monthlyCredits = credits.groupBy {
-            val dt = Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate()
-            YearMonth.from(dt)
-        }.mapValues { it.value.sumOf { tx -> tx.amount } }
-
-        val currentYm = YearMonth.now()
-        // Complete months only
-        val completeMonths = monthlyDebits.keys.filter { it.isBefore(currentYm) }
-
-        if (completeMonths.size < 1) {
-            emit(SectionState.Empty("Records appear after your first full month"))
-            return@flow
-        }
-
-        val highestSpendMonth = completeMonths.maxByOrNull { monthlyDebits[it] ?: 0.0 }?.let {
-            it to (monthlyDebits[it] ?: 0.0)
-        }
-        val lowestSpendMonth = completeMonths.minByOrNull { monthlyDebits[it] ?: 0.0 }?.let {
-            it to (monthlyDebits[it] ?: 0.0)
-        }
-
-        val highestIncomeMonth = monthlyCredits.keys.filter { it.isBefore(currentYm) }
-            .maxByOrNull { monthlyCredits[it] ?: 0.0 }?.let {
-                it to (monthlyCredits[it] ?: 0.0)
-            }
-
-        val allCompleteMonthsUnion = (completeMonths + monthlyCredits.keys.filter { it.isBefore(currentYm) }).distinct()
-        val bestSavingsMonth = allCompleteMonthsUnion.maxByOrNull {
-            (monthlyCredits[it] ?: 0.0) - (monthlyDebits[it] ?: 0.0)
-        }?.let {
-            it to ((monthlyCredits[it] ?: 0.0) - (monthlyDebits[it] ?: 0.0))
-        }
-
-        // Biggest single expense
-        val biggestExpenseTx = transactionDao.getBiggestSingleExpenseSync()
-        val biggestExpense = biggestExpenseTx?.let {
-            val dt = Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate()
-            val payee = it.displayName?.takeIf { n -> n.isNotBlank() } ?: it.counterparty ?: "Expense"
-            Triple(it.amount, payee, dt)
-        }
-
-        // Daily aggregates for highest spend day & most tx day
-        val dailyDebits = debits.groupBy {
-            Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate()
-        }
-        val highestSpendDay = dailyDebits.maxByOrNull { it.value.sumOf { tx -> tx.amount } }?.let {
-            it.key to it.value.sumOf { tx -> tx.amount }
-        }
-
-        val dailyAllTx = allTx.groupBy {
-            Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate()
-        }
-        val mostTxDay = dailyAllTx.maxByOrNull { it.value.size }?.let {
-            it.key to it.value.size
-        }
-
-        // No-spend streak calculation
-        val streak = com.omkarnub.kanri.data.analytics.StreakCalculator.calculateStreak(allTx)
-
-        emit(
-            SectionState.Data(
-                PersonalRecordsData(
-                    highestSpendMonth = highestSpendMonth,
-                    lowestSpendMonth = lowestSpendMonth,
-                    highestIncomeMonth = highestIncomeMonth,
-                    bestSavingsMonth = bestSavingsMonth,
-                    longestNoSpendStreakDays = streak.bestStreak,
-                    longestStreakDateRange = "All-time personal best",
-                    currentNoSpendStreakDays = streak.currentStreak,
-                    biggestSingleExpense = biggestExpense,
-                    highestSpendDay = highestSpendDay,
-                    mostTransactionsInOneDay = mostTxDay,
-                    newRecordsBroken = emptySet()
-                )
-            )
-        )
-    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
-
-    // -------------------------------------------------------------------------
     // 5.17 Year Heatmap State
     // -------------------------------------------------------------------------
     val yearHeatmapState: StateFlow<SectionState<YearHeatmapData>> = combine(_yearHeatmapYear, _mode) { year, mode ->
@@ -1213,88 +869,6 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
 
     // -------------------------------------------------------------------------
-    // 5.19 Split Expenses Summary State
-    // -------------------------------------------------------------------------
-    val splitExpensesState: StateFlow<SectionState<SplitExpensesSummaryData>> = combine(_range, _mode) { range, mode ->
-        range to mode
-    }.flatMapLatest { (range, mode) ->
-        flow {
-            if (mode != InsightsMode.EXPENSE) {
-                emit(SectionState.Empty("Split expenses summary applies to Expense mode"))
-                return@flow
-            }
-
-            emit(SectionState.Loading)
-            val window = InsightsPeriods.calculateRangeWindow(range)
-            val splits = lendingDao.getSplitRecordsBetweenSync(window.startMillis, window.endMillis)
-
-            if (splits.isEmpty()) {
-                emit(SectionState.Empty("No split expense records in this range"))
-                return@flow
-            }
-
-            // Lent splits (I paid the bill, friends owe me)
-            val lentSplits = splits.filter { it.type.equals("LENT", ignoreCase = true) }
-            val borrowedSplits = splits.filter { it.type.equals("BORROWED", ignoreCase = true) }
-
-            // Group lent records by date / note to identify distinct split events
-            val groupedEvents = lentSplits.groupBy { "${it.date}_${it.notes}" }
-            val splitEventsCount = groupedEvents.size
-
-            var totalLentPending = 0.0
-            var totalLentRecovered = 0.0
-            var myOwnShareTotal = 0.0
-            var billsPaidByMeTotal = 0.0
-
-            for ((_, records) in groupedEvents) {
-                val perPersonShare = records.firstOrNull()?.amount ?: 0.0
-                myOwnShareTotal += perPersonShare // 1 share for me
-                val friendsShareTotal = records.sumOf { it.amount }
-                billsPaidByMeTotal += (perPersonShare + friendsShareTotal)
-
-                for (r in records) {
-                    if (r.isSettled) {
-                        totalLentRecovered += r.amount
-                    } else {
-                        totalLentPending += r.amount
-                    }
-                }
-            }
-
-            val avgParticipants = if (splitEventsCount > 0) {
-                (lentSplits.size.toDouble() / splitEventsCount) + 1.0 // friends + me
-            } else 0.0
-
-            val billsPaidByOthers = borrowedSplits.sumOf { it.amount }
-            val myBorrowedPending = borrowedSplits.filter { !it.isSettled }.sumOf { it.amount }
-
-            // Top pending people
-            val topPending = lentSplits.filter { !it.isSettled }
-                .groupBy { it.personName }
-                .map { (name, list) -> SplitPendingPerson(name, list.sumOf { it.amount }, list.size) }
-                .sortedByDescending { it.pendingAmount }
-                .take(3)
-
-            emit(
-                SectionState.Data(
-                    SplitExpensesSummaryData(
-                        billsPaidByMeTotal = billsPaidByMeTotal,
-                        myOwnShareTotal = myOwnShareTotal,
-                        othersOweMeTotal = totalLentPending + totalLentRecovered,
-                        recoveredTotal = totalLentRecovered,
-                        pendingTotal = totalLentPending,
-                        splitEventsCount = splitEventsCount,
-                        averageParticipants = avgParticipants,
-                        billsPaidByOthersTotal = billsPaidByOthers,
-                        myBorrowedSharePending = myBorrowedPending,
-                        topPendingPeople = topPending
-                    )
-                )
-            )
-        }.flowOn(Dispatchers.IO)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SectionState.Loading)
-
-    // -------------------------------------------------------------------------
     // Actions: Budget Updates
     // -------------------------------------------------------------------------
     fun applyOverallBudget(amount: Double, yearMonth: YearMonth = YearMonth.now()) {
@@ -1311,32 +885,6 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun applyAllSuggestedBudgets(suggested: SuggestedBudgetData, yearMonth: YearMonth = YearMonth.now(), onDone: (List<BudgetEntity>) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val monthKey = "%04d-%02d".format(yearMonth.year, yearMonth.monthValue)
-            val oldBudgets = budgetDao.getAllBudgetsSync().filter { it.monthKey.startsWith(monthKey) }
-
-            // 1. Overall budget
-            budgetDao.setBudget(BudgetEntity(monthKey = monthKey, monthlyLimit = suggested.overallSuggestedBudget))
-
-            // 2. Category budgets
-            for (cat in suggested.categories) {
-                val catKey = "$monthKey:cat:${cat.categoryId}"
-                budgetDao.setBudget(BudgetEntity(monthKey = catKey, monthlyLimit = cat.suggestedBudget))
-            }
-
-            withContext(Dispatchers.Main) {
-                onDone(oldBudgets)
-            }
-        }
-    }
-
-    fun restorePreviousBudgets(previousBudgets: List<BudgetEntity>) {
-        viewModelScope.launch(Dispatchers.IO) {
-            budgetDao.insertAllBudgets(previousBudgets)
-        }
-    }
-
     // Flow aliases for MonthViewScreen
     val summaryStripFlow: StateFlow<SectionState<SummaryStripData>> get() = summaryStripState
     val projectionFlow: StateFlow<SectionState<MonthEndProjectionData>> get() = projectionState
@@ -1349,12 +897,7 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
     val biggestTransactionsFlow: StateFlow<SectionState<BiggestTransactionsData>> get() = biggestTransactionsState
     val paymentMethodFlow: StateFlow<SectionState<PaymentMethodSplitData>> get() = paymentMethodSplitState
     val paymentMethodState: StateFlow<SectionState<PaymentMethodSplitData>> get() = paymentMethodSplitState
-    val weekendVsWeekdayFlow: StateFlow<SectionState<WeekendVsWeekdayData>> get() = weekendVsWeekdayState
-    val smallSpendsFlow: StateFlow<SectionState<SmallSpendsData>> get() = smallSpendsState
     val incomeSourcesFlow: StateFlow<SectionState<IncomeSourcesData>> get() = incomeSourcesState
-    val splitExpensesFlow: StateFlow<SectionState<SplitExpensesSummaryData>> get() = splitExpensesState
-    val suggestedBudgetFlow: StateFlow<SectionState<SuggestedBudgetData>> get() = suggestedBudgetState
-    val personalRecordsFlow: StateFlow<SectionState<PersonalRecordsData>> get() = personalRecordsState
     val yearHeatmapFlow: StateFlow<SectionState<YearHeatmapData>> get() = yearHeatmapState
 
     val allCategoriesFlow: Flow<List<CategoryEntity>> = categoryDao.getAllCategories()

@@ -3,7 +3,6 @@ package com.omkarnub.kanri.widget
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.omkarnub.kanri.MainActivityDarkDark
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 

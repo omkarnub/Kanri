@@ -94,7 +94,6 @@ import com.omkarnub.kanri.ui.common.LocalHazeState
 import com.omkarnub.kanri.ui.common.kanriPrimaryButtonColors
 import com.omkarnub.kanri.ui.common.kokonut.DrawerDetailRow
 import com.omkarnub.kanri.ui.common.kokonut.KokonutAmountPad
-import com.omkarnub.kanri.ui.common.kokonut.KokonutSlideToConfirm
 import com.omkarnub.kanri.ui.common.kokonut.KokonutSmoothDrawer
 import com.omkarnub.kanri.ui.common.kokonut.SlideConfirmationType
 import com.omkarnub.kanri.ui.common.rememberKanriGlassTheme
@@ -110,7 +109,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import java.util.TimeZone
 
 private var lastSelectedWalletSession: String? = null

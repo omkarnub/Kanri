@@ -10,7 +10,6 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import com.omkarnub.kanri.BuildConfig
-import com.omkarnub.kanri.MainActivityDarkDark
 import com.omkarnub.kanri.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
