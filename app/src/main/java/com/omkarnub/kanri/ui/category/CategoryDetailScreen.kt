@@ -42,7 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +73,7 @@ fun CategoryDetailScreen(
     modifier: Modifier = Modifier,
     viewModel: CategoryDetailViewModel = viewModel()
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTxForPicker by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var lendingEntryForTransaction by remember { mutableStateOf<TransactionWithCategory?>(null) }
 
@@ -277,7 +277,8 @@ fun CategoryDetailScreen(
                 } else {
                     items(
                         items = state.filteredTransactions,
-                        key = { it.transaction.id }
+                        key = { it.transaction.id },
+                        contentType = { "category_transaction" }
                     ) { item ->
                         TransactionItemCard(
                             item = item,

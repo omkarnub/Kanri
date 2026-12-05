@@ -58,6 +58,7 @@ import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.util.rememberKanriHaptics
 import kotlinx.coroutines.launch
 
+@androidx.compose.runtime.Immutable
 data class PresetAvatar(
     val id: String,
     val label: String,

@@ -64,7 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -762,7 +762,7 @@ fun rememberKanriGlassTheme(
 ): KanriGlassTheme {
     val context = LocalContext.current
     val themePrefs = remember { ThemePreferences.getInstance(context) }
-    val currentThemeMode by themePrefs.themeModeFlow.collectAsState()
+    val currentThemeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle()
     val effectiveThemeMode = themeMode ?: currentThemeMode
     val glassTokens = LocalKanriGlass.current
 

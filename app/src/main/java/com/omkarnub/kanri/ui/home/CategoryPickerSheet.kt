@@ -56,7 +56,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.input.KeyboardType
 import com.omkarnub.kanri.data.db.SavingsGoalContributionEntity
 import com.omkarnub.kanri.util.rememberKanriHaptics
@@ -197,7 +197,7 @@ fun CategoryPickerSheet(
     val isIncome = targetTransaction.transaction.type.equals("CREDIT", ignoreCase = true)
     val db = remember { KanriDatabase.getDatabase(context) }
     val activeGoalsFlow = remember { db.savingsGoalDao().getActiveGoals() }
-    val activeGoals by activeGoalsFlow.collectAsState(initial = emptyList())
+    val activeGoals by activeGoalsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var isAllocateToGoalEnabled by remember { mutableStateOf(false) }
     var selectedGoalId by remember(activeGoals) {

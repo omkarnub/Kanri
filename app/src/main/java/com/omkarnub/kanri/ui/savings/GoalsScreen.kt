@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,8 +96,8 @@ fun GoalsScreen(
     val scope = rememberCoroutineScope()
     val db = remember { KanriDatabase.getDatabase(context) }
     val goalsFlow = remember { db.savingsGoalDao().getAllGoals() }
-    val goals by goalsFlow.collectAsState(initial = emptyList())
-    val bankAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsState(initial = emptyList())
+    val goals by goalsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val bankAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val bankLabelMap = remember(bankAccounts) { bankAccounts.associate { it.id to it.displayLabel } }
     val walletOptions = remember(bankAccounts) {
         buildList {
@@ -156,9 +156,10 @@ fun GoalsScreen(
         }
     }
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = if (tokens != null) Color.Transparent else MaterialTheme.colorScheme.background
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (tokens == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
     ) {
         Column(
             modifier = Modifier

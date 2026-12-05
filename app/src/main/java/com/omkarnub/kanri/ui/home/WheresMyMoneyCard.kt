@@ -62,7 +62,7 @@ import com.omkarnub.kanri.ui.theme.ExpenseRed
 import com.omkarnub.kanri.ui.theme.IncomeGreen
 import com.omkarnub.kanri.util.CurrencyUtils
 import com.omkarnub.kanri.util.rememberKanriHaptics
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -82,7 +82,7 @@ fun ManageMoneyBalanceCard(
 ) {
     val context = LocalContext.current
     val walletPrefs = remember { WalletPreferences.getInstance(context) }
-    val isSpoilerEnabled by walletPrefs.isBalanceSpoilerEnabledFlow.collectAsState()
+    val isSpoilerEnabled by walletPrefs.isBalanceSpoilerEnabledFlow.collectAsStateWithLifecycle()
     val tokens = LocalKanriGlass.current
     val haptics = rememberKanriHaptics()
 

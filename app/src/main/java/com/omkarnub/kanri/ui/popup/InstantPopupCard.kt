@@ -47,7 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -189,7 +189,7 @@ private fun ThemedInstantPopupCardContent(
     }
 
     val themePrefs = remember { ThemePreferences.getInstance(context) }
-    val currentThemeMode by themePrefs.themeModeFlow.collectAsState()
+    val currentThemeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle()
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val resolvedMode = when (currentThemeMode) {
         ThemeMode.MATERIAL_YOU -> if (isSystemDark) ThemeMode.DARK else ThemeMode.LIGHT

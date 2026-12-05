@@ -21,20 +21,18 @@ import androidx.compose.animation.togetherWith
 import com.omkarnub.kanri.ui.theme.KanriMotion
 import com.omkarnub.kanri.ui.theme.kanriPressFeedback
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -581,23 +579,23 @@ private fun RingVisualizer(
     var animationTriggered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { animationTriggered = true }
 
-    val animatedSweep by animateFloatAsState(
+    val animatedSweepState = animateFloatAsState(
         targetValue = if (animationTriggered) budgetRatio.coerceAtMost(1.0f) else 0f,
         animationSpec = tween(durationMillis = 950, delayMillis = 80, easing = FastOutSlowInEasing),
         label = "ringSweep"
     )
 
-    val centerAlpha by animateFloatAsState(
+    val centerAlphaState = animateFloatAsState(
         targetValue = if (animationTriggered) 1f else 0f,
         animationSpec = tween(durationMillis = 650, delayMillis = 180, easing = FastOutSlowInEasing),
         label = "ringCenterAlpha"
     )
-    val centerScale by animateFloatAsState(
+    val centerScaleState = animateFloatAsState(
         targetValue = if (animationTriggered) 1f else 0.93f,
         animationSpec = tween(durationMillis = 650, delayMillis = 180, easing = FastOutSlowInEasing),
         label = "ringCenterScale"
     )
-    val pillAlpha by animateFloatAsState(
+    val pillAlphaState = animateFloatAsState(
         targetValue = if (animationTriggered) 1f else 0f,
         animationSpec = tween(durationMillis = 500, delayMillis = 350, easing = FastOutSlowInEasing),
         label = "ringPillAlpha"
@@ -663,8 +661,9 @@ private fun RingVisualizer(
                 )
 
                 // Progress Arc (only drawn when there is active spending)
-                if (animatedSweep > 0f && monthSpent > 0.0) {
-                    val sweep = animatedSweep * 360f
+                val sweepFrac = animatedSweepState.value
+                if (sweepFrac > 0f && monthSpent > 0.0) {
+                    val sweep = sweepFrac * 360f
                     val arcColor = if (tokens != null) {
                         if (budgetRatio > 1.0f) tokens.debit else tokens.accent
                     } else {
@@ -692,8 +691,10 @@ private fun RingVisualizer(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.graphicsLayer {
-                    scaleX = centerScale
-                    scaleY = centerScale
+                    val s = centerScaleState.value
+                    alpha = centerAlphaState.value
+                    scaleX = s
+                    scaleY = s
                 }
             ) {
                 Text(
@@ -800,7 +801,7 @@ private fun RingVisualizer(
 
         // Category Percentage Breakdown
         if (categorySpendMap.isNotEmpty()) {
-            Box(modifier = Modifier.graphicsLayer { alpha = pillAlpha }) {
+            Box(modifier = Modifier.graphicsLayer { alpha = pillAlphaState.value }) {
                 CategoryPreviewPill(
                     categorySpendMap = categorySpendMap,
                     totalSpendSafe = totalSpendSafe,
@@ -1216,23 +1217,23 @@ private fun PieChartVisualizer(
     var animationTriggered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { animationTriggered = true }
 
-    val animatedSweep by animateFloatAsState(
+    val animatedSweepState = animateFloatAsState(
         targetValue = if (animationTriggered) 1f else 0f,
         animationSpec = tween(durationMillis = 950, delayMillis = 80, easing = FastOutSlowInEasing),
         label = "pieSweep"
     )
 
-    val centerAlpha by animateFloatAsState(
+    val centerAlphaState = animateFloatAsState(
         targetValue = if (animationTriggered) 1f else 0f,
         animationSpec = tween(durationMillis = 650, delayMillis = 180, easing = FastOutSlowInEasing),
         label = "pieCenterAlpha"
     )
-    val centerScale by animateFloatAsState(
+    val centerScaleState = animateFloatAsState(
         targetValue = if (animationTriggered) 1f else 0.93f,
         animationSpec = tween(durationMillis = 650, delayMillis = 180, easing = FastOutSlowInEasing),
         label = "pieCenterScale"
     )
-    val pillAlpha by animateFloatAsState(
+    val pillAlphaState = animateFloatAsState(
         targetValue = if (animationTriggered) 1f else 0f,
         animationSpec = tween(durationMillis = 500, delayMillis = 350, easing = FastOutSlowInEasing),
         label = "piePillAlpha"
@@ -1265,13 +1266,14 @@ private fun PieChartVisualizer(
                 val arcSize = size.width - strokeWidth
                 val topLeftOffset = Offset(strokeWidth / 2f, strokeWidth / 2f)
 
+                val sweepFrac = animatedSweepState.value
                 if (activeCategories.isNotEmpty() && monthSpent > 0.0) {
                     if (activeCategories.size == 1) {
                         // Single category takes whole circle
                         drawArc(
                             color = categoryColors[0],
                             startAngle = -90f,
-                            sweepAngle = 360f * animatedSweep,
+                            sweepAngle = 360f * sweepFrac,
                             useCenter = false,
                             topLeft = topLeftOffset,
                             size = Size(arcSize, arcSize),
@@ -1285,7 +1287,7 @@ private fun PieChartVisualizer(
 
                         activeCategories.forEachIndexed { index, pair ->
                             val ratio = (pair.second / totalSpendSafe).toFloat()
-                            val sweep = (minAngle + ratio * remainingAngle) * animatedSweep
+                            val sweep = (minAngle + ratio * remainingAngle) * sweepFrac
 
                             // Donut arc slice
                             drawArc(
@@ -1328,8 +1330,10 @@ private fun PieChartVisualizer(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.graphicsLayer {
-                    scaleX = centerScale
-                    scaleY = centerScale
+                    val s = centerScaleState.value
+                    alpha = centerAlphaState.value
+                    scaleX = s
+                    scaleY = s
                 }
             ) {
                 Text(
@@ -1367,7 +1371,7 @@ private fun PieChartVisualizer(
         // Multiple Colorful Category Percentage Legend (Top 3)
         if (activeCategories.isNotEmpty() && monthSpent > 0.0) {
             val tokens = LocalKanriGlass.current
-            Box(modifier = Modifier.graphicsLayer { alpha = pillAlpha }) {
+            Box(modifier = Modifier.graphicsLayer { alpha = pillAlphaState.value }) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = tokens?.tintFlat ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -1442,49 +1446,43 @@ private fun PieChartVisualizer(
 // =============================================================================
 
 /**
- * Custom wave shape outlining the liquid area beneath a sine-wave surface.
- * Clipped by parent's CircleShape to form a circular liquid-fill blob.
+ * Populates [outPath] with the liquid area beneath a sine-wave surface inside ([width], [height]).
  */
-private class LiquidWaveShape(
-    private val level: Float,
-    private val phase: Float,
-    private val amplitudePx: Float,
-    private val wavelengthFactor: Float
-) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density
-    ): Outline {
-        val path = Path()
-        if (level <= 0f) {
-            return Outline.Generic(path)
-        }
-        if (level >= 1f) {
-            path.addRect(Rect(0f, 0f, size.width, size.height))
-            return Outline.Generic(path)
-        }
-        val width = size.width
-        val height = size.height
-        val waterY = height * (1f - level)
-        val wavelength = width * wavelengthFactor
-
-        path.moveTo(0f, height)
-        val startY = (waterY + amplitudePx * sin(phase.toDouble())).toFloat().coerceIn(0f, height)
-        path.lineTo(0f, startY)
-
-        val step = 4f
-        var x = 0f
-        while (x <= width) {
-            val y = (waterY + amplitudePx * sin(2.0 * Math.PI * (x / wavelength) + phase)).toFloat().coerceIn(0f, height)
-            path.lineTo(x, y)
-            x += step
-        }
-        path.lineTo(width, height)
-        path.close()
-
-        return Outline.Generic(path)
+private fun populateLiquidWavePath(
+    outPath: Path,
+    width: Float,
+    height: Float,
+    level: Float,
+    phase: Float,
+    amplitudePx: Float,
+    wavelengthFactor: Float
+) {
+    outPath.reset()
+    if (level <= 0f) return
+    if (level >= 1f) {
+        outPath.moveTo(0f, 0f)
+        outPath.lineTo(width, 0f)
+        outPath.lineTo(width, height)
+        outPath.lineTo(0f, height)
+        outPath.close()
+        return
     }
+    val waterY = height * (1f - level)
+    val wavelength = width * wavelengthFactor
+
+    outPath.moveTo(0f, height)
+    val startY = (waterY + amplitudePx * sin(phase.toDouble())).toFloat().coerceIn(0f, height)
+    outPath.lineTo(0f, startY)
+
+    val step = 4f
+    var x = 0f
+    while (x <= width) {
+        val y = (waterY + amplitudePx * sin(2.0 * Math.PI * (x / wavelength) + phase)).toFloat().coerceIn(0f, height)
+        outPath.lineTo(x, y)
+        x += step
+    }
+    outPath.lineTo(width, height)
+    outPath.close()
 }
 
 /**
@@ -1564,7 +1562,7 @@ private fun LiquidBlobVisualizer(
         else -> (0.18f + budgetRatio.coerceIn(0f, 1f) * 0.72f)
     }
 
-    val animatedLevel by animateFloatAsState(
+    val animatedLevelState: State<Float> = animateFloatAsState(
         targetValue = if (animationTriggered) targetLevel else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
@@ -1574,11 +1572,12 @@ private fun LiquidBlobVisualizer(
     )
 
     // 5. Phase animations for the two sine wave layers & organic reshape movements
+    // Kept as State<Float> so only graphicsLayer / draw phases invalidate at 60-120fps (0 recompositions).
     val infiniteTransition = rememberInfiniteTransition(label = "blobWaveTransition")
     val waveSpeedMultiplier = if (isOverBudget) 0.5f else 1.0f
     val canAnimate = isAppForeground && !reduceMotion && monthSpent > 0.0
 
-    val reshapeScaleX by if (canAnimate) {
+    val reshapeScaleXState: State<Float> = if (canAnimate) {
         infiniteTransition.animateFloat(
             initialValue = 0.975f,
             targetValue = 1.025f,
@@ -1592,7 +1591,7 @@ private fun LiquidBlobVisualizer(
         remember { mutableFloatStateOf(1f) }
     }
 
-    val reshapeScaleY by if (canAnimate) {
+    val reshapeScaleYState: State<Float> = if (canAnimate) {
         infiniteTransition.animateFloat(
             initialValue = 1.025f,
             targetValue = 0.975f,
@@ -1606,7 +1605,7 @@ private fun LiquidBlobVisualizer(
         remember { mutableFloatStateOf(1f) }
     }
 
-    val reshapeRotation by if (canAnimate) {
+    val reshapeRotationState: State<Float> = if (canAnimate) {
         infiniteTransition.animateFloat(
             initialValue = -1.8f,
             targetValue = 1.8f,
@@ -1620,7 +1619,7 @@ private fun LiquidBlobVisualizer(
         remember { mutableFloatStateOf(0f) }
     }
 
-    val wavePhase1 by if (canAnimate) {
+    val wavePhase1State: State<Float> = if (canAnimate) {
         infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * Math.PI).toFloat(),
@@ -1634,7 +1633,7 @@ private fun LiquidBlobVisualizer(
         remember { mutableFloatStateOf(0f) }
     }
 
-    val wavePhase2 by if (canAnimate) {
+    val wavePhase2State: State<Float> = if (canAnimate) {
         infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * Math.PI).toFloat(),
@@ -1649,7 +1648,7 @@ private fun LiquidBlobVisualizer(
     }
 
     // 6. Overflow ripple animation when budget is exceeded (> 100%)
-    val rippleRadiusOffset by if (isOverBudget && canAnimate) {
+    val rippleRadiusOffsetState: State<Float> = if (isOverBudget && canAnimate) {
         infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 9.dp.value,
@@ -1663,7 +1662,7 @@ private fun LiquidBlobVisualizer(
         remember { mutableFloatStateOf(0f) }
     }
 
-    val rippleAlpha by if (isOverBudget && canAnimate) {
+    val rippleAlphaState: State<Float> = if (isOverBudget && canAnimate) {
         infiniteTransition.animateFloat(
             initialValue = 0.55f,
             targetValue = 0f,
@@ -1714,9 +1713,17 @@ private fun LiquidBlobVisualizer(
         }
     }
 
-    val frontLiquidColor by animateColorAsState(targetFrontColor, tween(600), label = "frontLiquidColor")
-    val backLiquidColor by animateColorAsState(targetBackColor, tween(600), label = "backLiquidColor")
-    val crestColor by animateColorAsState(targetCrestColor, tween(600), label = "crestColor")
+    val frontLiquidColorState = animateColorAsState(targetFrontColor, tween(600), label = "frontLiquidColor")
+    val backLiquidColorState = animateColorAsState(targetBackColor, tween(600), label = "backLiquidColor")
+    val crestColorState = animateColorAsState(targetCrestColor, tween(600), label = "crestColor")
+    val frontLiquidBrush = remember(frontLiquidColorState.value) {
+        Brush.verticalGradient(
+            colors = listOf(
+                frontLiquidColorState.value.copy(alpha = 0.88f),
+                frontLiquidColorState.value
+            )
+        )
+    }
 
     val baseShade = if (isDark) {
         Color(0xFF16161A)
@@ -1746,20 +1753,35 @@ private fun LiquidBlobVisualizer(
         amountStr.length > 9 -> 28.sp
         else -> 34.sp
     }
-    val textShadow = Shadow(
-        color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.45f),
-        blurRadius = 6f
-    )
-    val baseStyle = MaterialTheme.typography.displaySmall.copy(
-        fontWeight = FontWeight.Black,
-        letterSpacing = (-0.5).sp,
-        shadow = textShadow
-    )
-    val liquidStyle = MaterialTheme.typography.displaySmall.copy(
-        fontWeight = FontWeight.Black,
-        letterSpacing = (-0.5).sp,
-        shadow = textShadow
-    )
+    val textShadow = remember(isDark) {
+        Shadow(
+            color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.45f),
+            blurRadius = 6f
+        )
+    }
+    val typographyDisplaySmall = MaterialTheme.typography.displaySmall
+    val baseStyle = remember(typographyDisplaySmall, textShadow) {
+        typographyDisplaySmall.copy(
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-0.5).sp,
+            shadow = textShadow
+        )
+    }
+    val liquidStyle = baseStyle
+    val backPath = remember { Path() }
+    val frontClipPath = remember { Path() }
+    val crestPath = remember { Path() }
+    val paceDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f) }
+    val frontAmpPx = with(density) { 5.5.dp.toPx() }
+    val blobBgBrush = remember(isDark, baseShade, density) {
+        Brush.radialGradient(
+            colors = listOf(
+                baseShade,
+                if (isDark) Color(0xFF0D0D10) else Color(0xFFE5E3DC)
+            ),
+            radius = with(density) { (blobDiameter / 2f).toPx() }
+        )
+    }
 
     Box(
         modifier = modifier
@@ -1771,9 +1793,9 @@ private fun LiquidBlobVisualizer(
         // Subtle overflow ripple pulse when budget is exceeded
         if (isOverBudget && canAnimate) {
             Canvas(modifier = Modifier.size(blobDiameter + 16.dp).aspectRatio(1f)) {
-                val radius = (blobDiameter.toPx() / 2f) + rippleRadiusOffset.dp.toPx()
+                val radius = (blobDiameter.toPx() / 2f) + rippleRadiusOffsetState.value.dp.toPx()
                 drawCircle(
-                    color = Color(0xFFEF4444).copy(alpha = rippleAlpha),
+                    color = Color(0xFFEF4444).copy(alpha = rippleAlphaState.value),
                     radius = radius,
                     style = Stroke(width = 2.dp.toPx())
                 )
@@ -1787,21 +1809,13 @@ private fun LiquidBlobVisualizer(
                 .aspectRatio(1f)
                 .graphicsLayer {
                     if (canAnimate) {
-                        scaleX = reshapeScaleX
-                        scaleY = reshapeScaleY
-                        rotationZ = reshapeRotation
+                        scaleX = reshapeScaleXState.value
+                        scaleY = reshapeScaleYState.value
+                        rotationZ = reshapeRotationState.value
                     }
                 }
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            baseShade,
-                            if (isDark) Color(0xFF0D0D10) else Color(0xFFE5E3DC)
-                        ),
-                        radius = with(density) { (blobDiameter / 2f).toPx() }
-                    )
-                ),
+                .background(blobBgBrush),
             contentAlignment = Alignment.Center
         ) {
             // Specular top highlight / inner orb reflection
@@ -1835,33 +1849,24 @@ private fun LiquidBlobVisualizer(
                             start = Offset(radius - dx, paceY),
                             end = Offset(radius + dx, paceY),
                             strokeWidth = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                            pathEffect = paceDashEffect
                         )
                     }
                 }
 
                 // Back wave layer with different speed, amplitude, and opacity
-                if (animatedLevel > 0f) {
-                    val backPath = Path()
-                    val waterY = height * (1f - animatedLevel)
-                    val amp2 = 4.dp.toPx()
-                    val wl2 = width * 0.85f
-
-                    backPath.moveTo(0f, height)
-                    val startY = (waterY + amp2 * sin(wavePhase2.toDouble())).toFloat().coerceIn(0f, height)
-                    backPath.lineTo(0f, startY)
-
-                    val step = 4f
-                    var x = 0f
-                    while (x <= width) {
-                        val y = (waterY + amp2 * sin(2.0 * Math.PI * (x / wl2) + wavePhase2)).toFloat().coerceIn(0f, height)
-                        backPath.lineTo(x, y)
-                        x += step
-                    }
-                    backPath.lineTo(width, height)
-                    backPath.close()
-
-                    drawPath(backPath, color = backLiquidColor)
+                val lvl = animatedLevelState.value
+                if (lvl > 0f) {
+                    populateLiquidWavePath(
+                        outPath = backPath,
+                        width = width,
+                        height = height,
+                        level = lvl,
+                        phase = wavePhase2State.value,
+                        amplitudePx = 4.dp.toPx(),
+                        wavelengthFactor = 0.85f
+                    )
+                    drawPath(backPath, color = backLiquidColorState.value)
                 }
             }
 
@@ -1879,29 +1884,29 @@ private fun LiquidBlobVisualizer(
                 )
             }
 
-            // Layer 3: Front liquid wave layer + foreground copy of spent text
-            if (animatedLevel > 0f) {
-                val waveShape = remember(animatedLevel, wavePhase1, density) {
-                    LiquidWaveShape(
-                        level = animatedLevel,
-                        phase = wavePhase1,
-                        amplitudePx = with(density) { 5.5.dp.toPx() },
-                        wavelengthFactor = 1.15f
-                    )
-                }
-
+            // Layer 3: Front liquid wave layer + foreground copy of spent text (clipped in draw phase, 0 recompositions)
+            if (targetLevel > 0f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(waveShape)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    frontLiquidColor.copy(alpha = 0.88f),
-                                    frontLiquidColor
+                        .drawWithContent {
+                            val lvl = animatedLevelState.value
+                            if (lvl > 0f) {
+                                populateLiquidWavePath(
+                                    outPath = frontClipPath,
+                                    width = size.width,
+                                    height = size.height,
+                                    level = lvl,
+                                    phase = wavePhase1State.value,
+                                    amplitudePx = frontAmpPx,
+                                    wavelengthFactor = 1.15f
                                 )
-                            )
-                        ),
+                                clipPath(frontClipPath) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
+                        }
+                        .background(frontLiquidBrush),
                     contentAlignment = Alignment.Center
                 ) {
                     // Foreground copy of spent text (visible where liquid is present)
@@ -1916,18 +1921,20 @@ private fun LiquidBlobVisualizer(
 
                 // Wave surface crest highlight
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    val lvl = animatedLevelState.value
+                    if (lvl <= 0f) return@Canvas
                     val width = size.width
                     val height = size.height
-                    val waterY = height * (1f - animatedLevel)
-                    val amp1 = 5.5.dp.toPx()
+                    val waterY = height * (1f - lvl)
                     val wl1 = width * 1.15f
+                    val phase1 = wavePhase1State.value
 
-                    val crestPath = Path()
+                    crestPath.reset()
                     var started = false
                     val step = 3f
                     var x = 0f
                     while (x <= width) {
-                        val y = (waterY + amp1 * sin(2.0 * Math.PI * (x / wl1) + wavePhase1)).toFloat().coerceIn(0f, height)
+                        val y = (waterY + frontAmpPx * sin(2.0 * Math.PI * (x / wl1) + phase1)).toFloat().coerceIn(0f, height)
                         if (!started) {
                             crestPath.moveTo(x, y)
                             started = true
@@ -1938,7 +1945,7 @@ private fun LiquidBlobVisualizer(
                     }
                     drawPath(
                         path = crestPath,
-                        color = crestColor,
+                        color = crestColorState.value,
                         style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }

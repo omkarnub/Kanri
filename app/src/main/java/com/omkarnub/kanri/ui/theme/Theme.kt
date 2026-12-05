@@ -12,7 +12,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -123,10 +123,10 @@ fun KanriTheme(
     val context = LocalContext.current
     val themePrefs = remember(context) { ThemePreferences.getInstance(context) }
 
-    val currentThemeMode by themePrefs.themeModeFlow.collectAsState()
-    val isDynamicEnabled by themePrefs.dynamicColorFlow.collectAsState()
-    val glassCustomization by themePrefs.glassCustomizationFlow.collectAsState()
-    val reduceTransparency by themePrefs.reduceTransparencyFlow.collectAsState()
+    val currentThemeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle()
+    val isDynamicEnabled by themePrefs.dynamicColorFlow.collectAsStateWithLifecycle()
+    val glassCustomization by themePrefs.glassCustomizationFlow.collectAsStateWithLifecycle()
+    val reduceTransparency by themePrefs.reduceTransparencyFlow.collectAsStateWithLifecycle()
 
     val effectiveThemeMode = themeMode ?: currentThemeMode
     val effectiveDynamicColor = dynamicColor ?: isDynamicEnabled

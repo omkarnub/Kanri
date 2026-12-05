@@ -2,7 +2,7 @@ package com.omkarnub.kanri.ui.lending
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +39,7 @@ fun LendingTransactionBridgeDialog(
     val db = remember { KanriDatabase.getDatabase(context) }
     val coroutineScope = rememberCoroutineScope()
 
-    val lendingRecords by db.lendingDao().getAllRecordsWithRepayments().collectAsState(initial = emptyList())
+    val lendingRecords by db.lendingDao().getAllRecordsWithRepayments().collectAsStateWithLifecycle(initialValue = emptyList())
 
     val startOfToday = remember {
         Calendar.getInstance().apply {

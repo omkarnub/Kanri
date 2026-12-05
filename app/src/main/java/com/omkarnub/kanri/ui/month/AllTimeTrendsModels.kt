@@ -1,5 +1,6 @@
 package com.omkarnub.kanri.ui.month
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 enum class TrendMetricType(val label: String, val color: Color) {
@@ -9,6 +10,7 @@ enum class TrendMetricType(val label: String, val color: Color) {
     SAVINGS("Net Savings", Color(0xFF118AB2))
 }
 
+@Immutable
 data class MonthTrendItem(
     val year: Int,
     val month: Int, // 0-indexed (Calendar.MONTH, e.g. 0 = Jan, 8 = Sep)
@@ -23,6 +25,7 @@ data class MonthTrendItem(
     val momSpendDeltaPercent: Double? = null // e.g. +14.2% or -5.1% compared to previous month
 )
 
+@Immutable
 data class AllTimeTrendsUiState(
     val monthlyTrends: List<MonthTrendItem> = emptyList(),
     val totalAllTimeSpent: Double = 0.0,

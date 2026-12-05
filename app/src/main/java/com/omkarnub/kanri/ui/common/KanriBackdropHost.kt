@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -78,7 +78,7 @@ fun KanriBackdropHost(
         val context = LocalContext.current
         val density = LocalDensity.current
         val themePrefs = remember { ThemePreferences.getInstance(context) }
-        val selectedBackground by themePrefs.glassBackgroundFlow.collectAsState()
+        val selectedBackground by themePrefs.glassBackgroundFlow.collectAsStateWithLifecycle()
 
         val isNativeAgsl = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             AgslShaderLibrary.hasAgslShader(selectedBackground)

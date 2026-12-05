@@ -45,7 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +83,7 @@ fun MonthlyRecapScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val recapDataState: MonthlyRecapData? by viewModel.getMonthlyRecapFlow(targetMonth).collectAsState(initial = null)
+    val recapDataState: MonthlyRecapData? by viewModel.getMonthlyRecapFlow(targetMonth).collectAsStateWithLifecycle(initialValue = null)
 
     var isDarkStyle by remember { mutableStateOf(true) }
     var hideAmounts by remember { mutableStateOf(false) }

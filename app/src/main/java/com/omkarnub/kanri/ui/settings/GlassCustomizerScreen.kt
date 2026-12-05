@@ -41,7 +41,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,7 +78,7 @@ fun GlassCustomizerScreen(
     val context = LocalContext.current
     val haptics = rememberKanriHaptics()
     val themePrefs = remember { ThemePreferences.getInstance(context) }
-    val savedCustomization by themePrefs.glassCustomizationFlow.collectAsState()
+    val savedCustomization by themePrefs.glassCustomizationFlow.collectAsStateWithLifecycle()
 
     // Local draft state keeps slider drags locked at 120 FPS without hammering SharedPreferences
     var config by remember { mutableStateOf(savedCustomization) }

@@ -42,7 +42,7 @@ import com.omkarnub.kanri.ui.common.KanriGlassButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +71,7 @@ fun LendingScreen(
     onOpenAddEntry: ((type: String, person: String, amount: Double, notes: String?, existingEntry: LendingWithRepayments?) -> Unit)? = null,
     onOpenSplitExpense: (() -> Unit)? = null
 ) {
-    val hubState by hubViewModel.uiState.collectAsState()
+    val hubState by hubViewModel.uiState.collectAsStateWithLifecycle()
     val haptics = rememberKanriHaptics()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }

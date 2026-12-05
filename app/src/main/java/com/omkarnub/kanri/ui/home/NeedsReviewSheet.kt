@@ -254,7 +254,8 @@ fun NeedsReviewSheet(
                             ) {
                                 items(
                                     items = reviewQueue,
-                                    key = { it.id }
+                                    key = { it.id },
+                                    contentType = { "review_item" }
                                 ) { tx ->
                                     ReviewQueueItem(
                                         transaction = tx,

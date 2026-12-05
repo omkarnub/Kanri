@@ -43,7 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,14 +85,14 @@ fun CompareMonthsScreen(
 ) {
     var monthA by remember { mutableStateOf(YearMonth.now()) }
     var monthB by remember { mutableStateOf(YearMonth.now().minusMonths(1)) }
-    val globalMode by viewModel.mode.collectAsState()
+    val globalMode by viewModel.mode.collectAsStateWithLifecycle()
     var compareMode by remember { mutableStateOf(globalMode) }
     var sameDaysOnly by remember { mutableStateOf(true) }
     val haptics = rememberKanriHaptics()
 
     val compareDataState: CompareMonthsData? by viewModel.getCompareMonthsFlow(monthA, monthB, compareMode, sameDaysOnly)
-        .collectAsState(initial = null)
-    val availableMonths: List<YearMonth> by viewModel.availableMonthsFlow.collectAsState(initial = emptyList<YearMonth>())
+        .collectAsStateWithLifecycle(initialValue = null)
+    val availableMonths: List<YearMonth> by viewModel.availableMonthsFlow.collectAsStateWithLifecycle(initialValue = emptyList<YearMonth>())
 
     val tokens = LocalKanriGlass.current
 

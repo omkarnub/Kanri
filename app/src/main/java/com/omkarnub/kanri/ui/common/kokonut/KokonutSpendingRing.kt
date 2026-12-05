@@ -121,6 +121,7 @@ val Amber300 = Color(0xFFFCD34D)
 val Violet500 = Color(0xFF8B5CF6)
 val Violet400 = Color(0xFFA78BFA)
 
+@androidx.compose.runtime.Immutable
 data class SpendingCategory(
     val name: String,
     val amount: Double,

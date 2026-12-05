@@ -72,7 +72,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -157,9 +157,9 @@ fun SettingsScreen(
     // Preferences & State Holders
     // -------------------------------------------------------------------------
     val themePrefs = remember { ThemePreferences.getInstance(context) }
-    val currentThemeMode by themePrefs.themeModeFlow.collectAsState()
-    val currentIconStyle by themePrefs.appIconStyleFlow.collectAsState()
-    val currentGlassBg by themePrefs.glassBackgroundFlow.collectAsState()
+    val currentThemeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle()
+    val currentIconStyle by themePrefs.appIconStyleFlow.collectAsStateWithLifecycle()
+    val currentGlassBg by themePrefs.glassBackgroundFlow.collectAsStateWithLifecycle()
 
 
 
@@ -167,24 +167,24 @@ fun SettingsScreen(
     var isLockEnabled by remember { mutableStateOf(securityPrefs.isLockEnabled) }
 
     val currencyPrefs = remember { CurrencyPreferences.getInstance(context) }
-    val currentCurrency by currencyPrefs.currencyFlow.collectAsState()
+    val currentCurrency by currencyPrefs.currencyFlow.collectAsStateWithLifecycle()
     val budgetPrefs = remember { com.omkarnub.kanri.data.budget.BudgetPreferences.getInstance(context) }
-    val budgetCycleStartDay by budgetPrefs.budgetCycleStartDayFlow.collectAsState()
+    val budgetCycleStartDay by budgetPrefs.budgetCycleStartDayFlow.collectAsStateWithLifecycle()
 
     val walletRepo = remember { WalletRepository(context) }
     val walletPrefs = remember { WalletPreferences.getInstance(context) }
-    val isWalletConfigured by walletRepo.isConfigured().collectAsState(initial = false)
-    val balances by walletRepo.observeBalances().collectAsState(initial = null)
-    val atmMode by walletPrefs.atmWithdrawalModeFlow.collectAsState()
-    val isBalanceSpoilerEnabled by walletPrefs.isBalanceSpoilerEnabledFlow.collectAsState()
+    val isWalletConfigured by walletRepo.isConfigured().collectAsStateWithLifecycle(initialValue = false)
+    val balances by walletRepo.observeBalances().collectAsStateWithLifecycle(initialValue = null)
+    val atmMode by walletPrefs.atmWithdrawalModeFlow.collectAsStateWithLifecycle()
+    val isBalanceSpoilerEnabled by walletPrefs.isBalanceSpoilerEnabledFlow.collectAsStateWithLifecycle()
 
-    val exportSchedule by ExportScheduler.scheduleFlow.collectAsState()
+    val exportSchedule by ExportScheduler.scheduleFlow.collectAsStateWithLifecycle()
     val isAutoMonthly = (exportSchedule == ExportScheduler.ExportSchedule.MONTHLY)
 
     val db = remember { KanriDatabase.getDatabase(context) }
-    val allCategories by db.categoryDao().getAllCategories().collectAsState(initial = emptyList())
+    val allCategories by db.categoryDao().getAllCategories().collectAsStateWithLifecycle(initialValue = emptyList())
     val customCategories = remember(allCategories) { allCategories.filter { isCustomCategory(it) } }
-    val merchantRules by db.categoryDao().getAllMappingsFlow().collectAsState(initial = emptyList())
+    val merchantRules by db.categoryDao().getAllMappingsFlow().collectAsStateWithLifecycle(initialValue = emptyList())
 
     val backupRepository = remember { BackupRepository(context) }
     val appUpdateManager = remember { AppUpdateManager.getInstance(context) }

@@ -63,7 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,10 +111,10 @@ fun SmartMerchantRulesScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val rulesFlow = remember { db.categoryDao().getAllMappingsFlow() }
-    val rules by rulesFlow.collectAsState(initial = emptyList())
+    val rules by rulesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val categoriesFlow = remember { db.categoryDao().getAllCategories() }
-    val categories by categoriesFlow.collectAsState(initial = emptyList())
+    val categories by categoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val categoryMap = remember(categories) {
         categories.associateBy { it.id }
@@ -549,7 +549,11 @@ fun SmartMerchantRulesScreen(
                     }
                 }
             } else {
-                items(filteredRules, key = { it.counterparty }) { rule ->
+                items(
+                    items = filteredRules,
+                    key = { it.counterparty },
+                    contentType = { "merchant_rule" }
+                ) { rule ->
                     val targetCategory = categoryMap[rule.categoryId]
                     RuleItemCard(
                         rule = rule,

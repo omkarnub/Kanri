@@ -48,7 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -758,7 +758,7 @@ fun GoalDetailsSheet(
     val haptics = rememberKanriHaptics()
     val db = remember { KanriDatabase.getDatabase(context) }
     val contributionsFlow = remember(goal.id) { db.savingsGoalDao().getContributionsForGoal(goal.id) }
-    val contributions by contributionsFlow.collectAsState(initial = emptyList())
+    val contributions by contributionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val percent = SavingsGoalCalculator.calculateProgressPercentage(goal.currentAmount, goal.targetAmount)
     val remaining = SavingsGoalCalculator.calculateRemainingAmount(goal.currentAmount, goal.targetAmount)

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@androidx.compose.runtime.Immutable
 data class SearchFilterState(
     val query: String = "",
     val typeFilter: TransactionTypeFilter = TransactionTypeFilter.ALL,

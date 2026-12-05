@@ -1,5 +1,6 @@
 package com.omkarnub.kanri.ui.category
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.data.db.TransactionWithCategory
@@ -14,6 +15,7 @@ enum class CategoryTimeScope(val label: String) {
     ALL_TIME("All Time")
 }
 
+@Immutable
 data class MonthlyTrendPoint(
     val year: Int,
     val month: Int, // 0-based: 0 = January, 11 = December
@@ -22,6 +24,7 @@ data class MonthlyTrendPoint(
     val transactionCount: Int
 )
 
+@Immutable
 data class TopPayeeItem(
     val name: String,
     val amount: Double,
@@ -29,6 +32,7 @@ data class TopPayeeItem(
     val transactionCount: Int
 )
 
+@Immutable
 data class CategoryDetailUiState(
     val categoryId: Long? = null,
     val categoryName: String = "",

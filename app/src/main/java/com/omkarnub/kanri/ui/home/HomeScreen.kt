@@ -66,7 +66,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,12 +119,12 @@ fun HomeScreen(
     val context = LocalContext.current
     val haptics = com.omkarnub.kanri.util.rememberKanriHaptics()
     val profilePrefs = remember { com.omkarnub.kanri.data.profile.UserProfilePreferences.getInstance(context) }
-    val currentUserName by profilePrefs.userNameFlow.collectAsState()
-    val profilePhotoPath by profilePrefs.profilePhotoPathFlow.collectAsState()
-    val avatarVariant by profilePrefs.avatarVariantFlow.collectAsState()
+    val currentUserName by profilePrefs.userNameFlow.collectAsStateWithLifecycle()
+    val profilePhotoPath by profilePrefs.profilePhotoPathFlow.collectAsStateWithLifecycle()
+    val avatarVariant by profilePrefs.avatarVariantFlow.collectAsStateWithLifecycle()
 
-    val state by viewModel.uiState.collectAsState()
-    val greetingResult by viewModel.greeting.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val greetingResult by viewModel.greeting.collectAsStateWithLifecycle()
     var selectedTransactionForCategory by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var lendingEntryForTransaction by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var showNeedsReviewSheet by remember { mutableStateOf(false) }
@@ -381,18 +381,15 @@ fun HomeScreen(
     val tokens = com.omkarnub.kanri.ui.theme.LocalKanriGlass.current
 
     if (state.isLoading) {
-        Surface(
-            modifier = modifier.fillMaxSize(),
-            color = if (tokens != null) Color.Transparent else MaterialTheme.colorScheme.background
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .then(if (tokens == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                com.omkarnub.kanri.ui.common.KanriWobbleLoader(
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            com.omkarnub.kanri.ui.common.KanriWobbleLoader(
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     } else {
         val homeScrollState = rememberScrollState()
@@ -412,11 +409,13 @@ fun HomeScreen(
             state.currentMonthName.take(3)
         }
 
-        Surface(
-            modifier = modifier.fillMaxSize(),
-            color = if (tokens != null) Color.Transparent else MaterialTheme.colorScheme.background
+        val recentTransactions = remember(state.transactions) { state.transactions.take(3) }
+
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .then(if (tokens == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -578,7 +577,7 @@ fun HomeScreen(
                 // 5. RECENT 3 TRANSACTIONS (INCOME/DEBIT) WITH "SEE MORE"
                 // =========================================================================
                 RecentTransactionsSection(
-                    transactions = state.transactions.take(3),
+                    transactions = recentTransactions,
                     onTransactionClick = onTransactionClick,
                     onSeeMoreClick = onNavigateToHistory,
                     modifier = Modifier.graphicsLayer {
@@ -638,6 +637,7 @@ fun HomeScreen(
                 // 7. FOOTER: SUPPORT / CONTACT US HYPERLINK WITH SUBTLE ANIMATION
                 // =========================================================================
                 SupportContactFooter(
+                    isVisible = isSignatureInView,
                     modifier = Modifier.graphicsLayer {
                         alpha = footerEntrance.value
                         translationY = (1f - footerEntrance.value) * 20.dp.toPx()
@@ -650,7 +650,9 @@ fun HomeScreen(
 
                 // Scroll-linked floating top-bar summary pill (pure graphicsLayer, tap to scroll top)
                 if (scrollMorphProgress > 0.01f) {
-                    val spentText = "${com.omkarnub.kanri.util.CurrencyUtils.formatCurrency(state.monthSpent, includeDecimals = false)} spent \u2022 $monthShortLabel"
+                    val spentText = remember(state.monthSpent, monthShortLabel) {
+                        "${com.omkarnub.kanri.util.CurrencyUtils.formatCurrency(state.monthSpent, includeDecimals = false)} spent \u2022 $monthShortLabel"
+                    }
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = if (tokens != null) tokens.cardSurface.copy(alpha = 0.84f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
@@ -689,7 +691,6 @@ fun HomeScreen(
                         )
                     }
                 }
-            }
         }
     }
 }
@@ -1223,27 +1224,37 @@ private fun DailySafeToSpendCard(
  * 7. Support & Feedback Footer with subtle breathing animation and hyperlink
  */
 @Composable
-private fun SupportContactFooter(modifier: Modifier = Modifier) {
+private fun SupportContactFooter(
+    isVisible: Boolean = true,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
-    val infiniteTransition = rememberInfiniteTransition(label = "supportFooterPulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "supportPulseAlpha"
-    )
-    val arrowOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "supportArrowOffset"
-    )
+    val pulseAlphaState: androidx.compose.runtime.State<Float>
+    val arrowOffsetState: androidx.compose.runtime.State<Float>
+    if (isVisible) {
+        val infiniteTransition = rememberInfiniteTransition(label = "supportFooterPulse")
+        pulseAlphaState = infiniteTransition.animateFloat(
+            initialValue = 0.7f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "supportPulseAlpha"
+        )
+        arrowOffsetState = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "supportArrowOffset"
+        )
+    } else {
+        pulseAlphaState = remember { androidx.compose.runtime.mutableFloatStateOf(0.85f) }
+        arrowOffsetState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    }
 
     Row(
         modifier = modifier
@@ -1290,15 +1301,19 @@ private fun SupportContactFooter(modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.SemiBold,
                     textDecoration = TextDecoration.Underline
                 ),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = pulseAlpha)
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.graphicsLayer { alpha = pulseAlphaState.value }
             )
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = "Contact us",
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = pulseAlpha),
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .size(11.dp)
-                    .offset { IntOffset(arrowOffset.dp.roundToPx(), 0) }
+                    .graphicsLayer {
+                        alpha = pulseAlphaState.value
+                        translationX = arrowOffsetState.value.dp.toPx()
+                    }
             )
         }
     }
@@ -1322,7 +1337,10 @@ fun formatCurrency(amount: Double): String {
     return CurrencyUtils.formatCurrency(amount)
 }
 
+private val timestampSdfLocal = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
+}
+
 fun formatTimestamp(timestamp: Long): String {
-    val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
-    return sdf.format(Date(timestamp))
+    return timestampSdfLocal.get()!!.format(Date(timestamp))
 }

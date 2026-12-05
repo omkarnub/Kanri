@@ -39,7 +39,7 @@ fun CircularGoalProgressGauge(
     secondaryColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
 ) {
     val clampedRatio = (progressPercent / 100f).coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = clampedRatio,
         animationSpec = spring(
             dampingRatio = 0.82f,
@@ -52,6 +52,11 @@ fun CircularGoalProgressGauge(
     val trackColor = tokens?.track ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
     val effectivePrimary = tokens?.accent ?: primaryColor
     val effectiveSecondary = tokens?.accent?.copy(alpha = 0.8f) ?: secondaryColor
+    val sweepBrush = androidx.compose.runtime.remember(effectivePrimary, effectiveSecondary) {
+        Brush.sweepGradient(
+            colors = listOf(effectivePrimary, effectiveSecondary, effectivePrimary)
+        )
+    }
     val effectiveKey = if (!iconKey.isNullOrBlank()) iconKey else emoji
 
     Box(
@@ -73,12 +78,11 @@ fun CircularGoalProgressGauge(
             )
 
             // Progress Arc
-            if (animatedProgress > 0f) {
-                val sweepAngle = animatedProgress * 360f
+            val progressFrac = animatedProgressState.value
+            if (progressFrac > 0f) {
+                val sweepAngle = progressFrac * 360f
                 drawArc(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(effectivePrimary, effectiveSecondary, effectivePrimary)
-                    ),
+                    brush = sweepBrush,
                     startAngle = -90f,
                     sweepAngle = sweepAngle,
                     useCenter = false,

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,7 +47,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,10 +55,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -121,27 +119,27 @@ fun MonthViewScreen(
     monthViewModel: MonthViewModel = viewModel(),
     insightsViewModel: InsightsViewModel = viewModel()
 ) {
-    val monthState by monthViewModel.uiState.collectAsState()
-    val allTimeState by monthViewModel.allTimeTrendsUiState.collectAsState()
+    val monthState by monthViewModel.uiState.collectAsStateWithLifecycle()
+    val allTimeState by monthViewModel.allTimeTrendsUiState.collectAsStateWithLifecycle()
     val haptics = rememberKanriHaptics()
 
-    val currentRange by insightsViewModel.range.collectAsState()
-    val currentMode by insightsViewModel.mode.collectAsState()
+    val currentRange by insightsViewModel.range.collectAsStateWithLifecycle()
+    val currentMode by insightsViewModel.mode.collectAsStateWithLifecycle()
 
     // Section state flows from InsightsViewModel
-    val summaryStripState by insightsViewModel.summaryStripFlow.collectAsState()
-    val projectionState by insightsViewModel.projectionFlow.collectAsState()
-    val cumulativeSpendState by insightsViewModel.cumulativeSpendFlow.collectAsState()
-    val budgetVsActualState by insightsViewModel.budgetVsActualFlow.collectAsState()
-    val calendarHeatmapState by insightsViewModel.calendarHeatmapFlow.collectAsState()
-    val categoryMoversState by insightsViewModel.categoryMoversFlow.collectAsState()
-    val topPayeesState by insightsViewModel.topPayeesFlow.collectAsState()
-    val biggestTransactionsState by insightsViewModel.biggestTransactionsFlow.collectAsState()
-    val paymentMethodState by insightsViewModel.paymentMethodFlow.collectAsState()
-    val incomeSourcesState by insightsViewModel.incomeSourcesFlow.collectAsState()
-    val yearHeatmapState by insightsViewModel.yearHeatmapFlow.collectAsState()
+    val summaryStripState by insightsViewModel.summaryStripFlow.collectAsStateWithLifecycle()
+    val projectionState by insightsViewModel.projectionFlow.collectAsStateWithLifecycle()
+    val cumulativeSpendState by insightsViewModel.cumulativeSpendFlow.collectAsStateWithLifecycle()
+    val budgetVsActualState by insightsViewModel.budgetVsActualFlow.collectAsStateWithLifecycle()
+    val calendarHeatmapState by insightsViewModel.calendarHeatmapFlow.collectAsStateWithLifecycle()
+    val categoryMoversState by insightsViewModel.categoryMoversFlow.collectAsStateWithLifecycle()
+    val topPayeesState by insightsViewModel.topPayeesFlow.collectAsStateWithLifecycle()
+    val biggestTransactionsState by insightsViewModel.biggestTransactionsFlow.collectAsStateWithLifecycle()
+    val paymentMethodState by insightsViewModel.paymentMethodFlow.collectAsStateWithLifecycle()
+    val incomeSourcesState by insightsViewModel.incomeSourcesFlow.collectAsStateWithLifecycle()
+    val yearHeatmapState by insightsViewModel.yearHeatmapFlow.collectAsStateWithLifecycle()
 
-    val allCategories: List<CategoryEntity> by insightsViewModel.allCategoriesFlow.collectAsState(initial = emptyList<CategoryEntity>())
+    val allCategories: List<CategoryEntity> by insightsViewModel.allCategoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList<CategoryEntity>())
 
     // UI state destinations
     var showAllTimeTrends by remember { mutableStateOf(false) }
@@ -311,8 +309,10 @@ fun MonthViewScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .alpha(entranceAlpha.value)
-                .offset { IntOffset(0, entranceTranslationY.value.dp.roundToPx()) },
+                .graphicsLayer {
+                    alpha = entranceAlpha.value
+                    translationY = entranceTranslationY.value.dp.toPx()
+                },
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 115.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -348,7 +348,7 @@ fun MonthViewScreen(
                                 )
                             }
 
-                            val dtf = DateTimeFormatter.ofPattern("MMMM yyyy")
+                            val dtf = remember { DateTimeFormatter.ofPattern("MMMM yyyy") }
                             AnimatedContent(
                                 targetState = activeSelectedMonth,
                                 transitionSpec = {

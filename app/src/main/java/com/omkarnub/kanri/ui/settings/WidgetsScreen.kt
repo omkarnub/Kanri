@@ -79,6 +79,7 @@ import com.omkarnub.kanri.widget.providers.TodayWidgetProvider
 import com.omkarnub.kanri.widget.providers.WalletsWidgetProvider
 import com.omkarnub.kanri.widget.render.WidgetRenderer
 
+@androidx.compose.runtime.Immutable
 data class WidgetInfo(
     val title: String,
     val description: String,

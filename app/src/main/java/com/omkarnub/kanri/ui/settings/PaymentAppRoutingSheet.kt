@@ -21,7 +21,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,10 +47,10 @@ fun PaymentAppRoutingSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val appPrefs = remember { PaymentAppPreferences.getInstance(context) }
-    val rules by appPrefs.rulesFlow.collectAsState()
+    val rules by appPrefs.rulesFlow.collectAsStateWithLifecycle()
     val db = remember { KanriDatabase.getDatabase(context) }
-    val confirmedAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsState(initial = emptyList())
-    val goals by remember { db.savingsGoalDao().getActiveGoals() }.collectAsState(initial = emptyList())
+    val confirmedAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val goals by remember { db.savingsGoalDao().getActiveGoals() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val routeOptions = remember(confirmedAccounts, goals) {
         buildList {

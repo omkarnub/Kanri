@@ -36,7 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,8 +73,8 @@ fun PayeeDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val payeeDataState: PayeeDetailData? by viewModel.getPayeeDetailFlow(counterparty).collectAsState(initial = null)
-    val availableCategories: List<CategoryEntity> by viewModel.allCategoriesFlow.collectAsState(initial = emptyList<CategoryEntity>())
+    val payeeDataState: PayeeDetailData? by viewModel.getPayeeDetailFlow(counterparty).collectAsStateWithLifecycle(initialValue = null)
+    val availableCategories: List<CategoryEntity> by viewModel.allCategoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList<CategoryEntity>())
     var isAllTimeScope by remember { mutableStateOf(false) }
     var selectedTxForPicker by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var lendingEntryForTransaction by remember { mutableStateOf<TransactionWithCategory?>(null) }
@@ -383,7 +383,8 @@ fun PayeeDetailScreen(
             // Transaction Rows
             items(
                 items = transactionsToDisplay,
-                key = { it.transaction.id }
+                key = { it.transaction.id },
+                contentType = { "payee_transaction" }
             ) { txModel ->
                 TransactionItemCard(
                     item = txModel,

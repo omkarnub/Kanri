@@ -45,7 +45,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -79,9 +79,9 @@ fun ThemeSettingsScreen(
     val haptics = rememberKanriHaptics()
     val themePrefs = remember { ThemePreferences.getInstance(context) }
 
-    val currentThemeMode by themePrefs.themeModeFlow.collectAsState()
-    val activeShader by themePrefs.glassBackgroundFlow.collectAsState()
-    val isBackgroundAnimationEnabled by themePrefs.animateBackgroundFlow.collectAsState()
+    val currentThemeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle()
+    val activeShader by themePrefs.glassBackgroundFlow.collectAsStateWithLifecycle()
+    val isBackgroundAnimationEnabled by themePrefs.animateBackgroundFlow.collectAsStateWithLifecycle()
 
     BackHandler { onBack() }
 

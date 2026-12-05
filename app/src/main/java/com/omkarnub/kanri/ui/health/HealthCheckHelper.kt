@@ -7,8 +7,10 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.runtime.Immutable
 import androidx.core.app.NotificationManagerCompat
 
+@Immutable
 data class HealthCheckItem(
     val id: String,
     val title: String,
@@ -18,6 +20,7 @@ data class HealthCheckItem(
     val isCritical: Boolean
 )
 
+@Immutable
 data class HealthStatus(
     val items: List<HealthCheckItem>,
     val hasCriticalIssue: Boolean,

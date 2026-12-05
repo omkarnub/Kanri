@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -36,7 +36,7 @@ fun GlassBackdrop(
 
     val context = LocalContext.current
     val themePrefs = remember { ThemePreferences.getInstance(context) }
-    val selectedBackground by themePrefs.glassBackgroundFlow.collectAsState()
+    val selectedBackground by themePrefs.glassBackgroundFlow.collectAsStateWithLifecycle()
 
     // Cached procedural micro-grain shader (64x64 ARGB_8888, ~16KB, tileable)
     val grainShader = remember(tokens.grainAlpha) {

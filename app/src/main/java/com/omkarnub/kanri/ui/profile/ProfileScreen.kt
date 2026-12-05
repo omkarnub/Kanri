@@ -61,7 +61,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,12 +104,12 @@ fun ProfileScreen(
     }
 
     val profilePrefs = remember { UserProfilePreferences.getInstance(context) }
-    val currentUserName by profilePrefs.userNameFlow.collectAsState()
-    val currentUserDob by profilePrefs.userDobFlow.collectAsState()
-    val profilePhotoPath by profilePrefs.profilePhotoPathFlow.collectAsState()
-    val avatarVariant by profilePrefs.avatarVariantFlow.collectAsState()
+    val currentUserName by profilePrefs.userNameFlow.collectAsStateWithLifecycle()
+    val currentUserDob by profilePrefs.userDobFlow.collectAsStateWithLifecycle()
+    val profilePhotoPath by profilePrefs.profilePhotoPathFlow.collectAsStateWithLifecycle()
+    val avatarVariant by profilePrefs.avatarVariantFlow.collectAsStateWithLifecycle()
 
-    val exportSchedule by ExportScheduler.scheduleFlow.collectAsState()
+    val exportSchedule by ExportScheduler.scheduleFlow.collectAsStateWithLifecycle()
     val isAutoMonthly = exportSchedule == ExportScheduler.ExportSchedule.MONTHLY
 
     var showEditProfileDialog by remember { mutableStateOf(false) }

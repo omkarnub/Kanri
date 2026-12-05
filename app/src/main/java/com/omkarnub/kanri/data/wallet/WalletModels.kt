@@ -1,7 +1,9 @@
 package com.omkarnub.kanri.data.wallet
 
+import androidx.compose.runtime.Immutable
 import androidx.room.ColumnInfo
 
+@Immutable
 data class WalletTxnRow(
     val id: Long,
     val type: String,
@@ -18,6 +20,7 @@ data class WalletTxnRow(
     val transferToAccountId: Long? = null
 )
 
+@Immutable
 data class WalletBalances(
     val cash: Double = 0.0,
     val online: Double = 0.0,
@@ -30,6 +33,7 @@ data class WalletBalances(
     val bankAccountSummaries: List<BankAccountBalanceSummary> = emptyList()
 )
 
+@Immutable
 data class BankAccountBalanceSummary(
     val accountId: Long,
     val bankName: String,

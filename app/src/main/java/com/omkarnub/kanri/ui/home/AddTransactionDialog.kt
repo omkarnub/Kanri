@@ -64,7 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -154,7 +154,7 @@ fun AddTransactionDialog(
     val scope = rememberCoroutineScope()
     val db = remember { KanriDatabase.getDatabase(context) }
     val activeGoalsFlow = remember { db.savingsGoalDao().getActiveGoals() }
-    val activeGoals by activeGoalsFlow.collectAsState(initial = emptyList())
+    val activeGoals by activeGoalsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val glassTheme = rememberKanriGlassTheme()
     val isDebit = initialType.equals("DEBIT", ignoreCase = true)

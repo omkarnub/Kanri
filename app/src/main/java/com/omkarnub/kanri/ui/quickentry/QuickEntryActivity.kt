@@ -11,7 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -64,11 +64,11 @@ class QuickEntryActivity : ComponentActivity() {
 
         setContent {
             KanriTheme {
-                val categories by db.categoryDao().getAllCategories().collectAsState(initial = emptyList())
+                val categories by db.categoryDao().getAllCategories().collectAsStateWithLifecycle(initialValue = emptyList())
                 val peopleListFlow = remember {
                     db.lendingDao().getAllRecords().map { list -> list.map { it.personName }.distinct() }
                 }
-                val peopleList by peopleListFlow.collectAsState(initial = emptyList())
+                val peopleList by peopleListFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
                 Box(
                     modifier = Modifier

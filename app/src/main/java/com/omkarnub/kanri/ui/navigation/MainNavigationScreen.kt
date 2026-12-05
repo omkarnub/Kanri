@@ -22,7 +22,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -104,8 +104,7 @@ fun MainNavigationScreen(
     val homeViewModel: HomeViewModel = viewModel()
     val lendingViewModel: LendingViewModel = viewModel()
     val lendingHubViewModel: LendingHubViewModel = viewModel()
-    val homeState by homeViewModel.uiState.collectAsState()
-    val recentlyDeletedTx by homeViewModel.recentlyDeletedTransaction.collectAsState()
+    val recentlyDeletedTx by homeViewModel.recentlyDeletedTransaction.collectAsStateWithLifecycle()
     val undoSnackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(recentlyDeletedTx) {
@@ -122,7 +121,6 @@ fun MainNavigationScreen(
             homeViewModel.clearUndoDelete()
         }
     }
-    val lendingHubState by lendingHubViewModel.uiState.collectAsState()
 
     var showAddExpenseIncomeSheet by remember { mutableStateOf(false) }
     var showAddTransactionDialog by remember { mutableStateOf(false) }
@@ -147,8 +145,8 @@ fun MainNavigationScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val updateManager = remember { com.omkarnub.kanri.data.update.AppUpdateManager.getInstance(context) }
     val updatePrefs = remember { com.omkarnub.kanri.data.update.AppUpdatePreferences.getInstance(context) }
-    val showUpdateTrigger by updateManager.showUpdatePopupTrigger.collectAsState()
-    val pendingUpdate by updatePrefs.pendingUpdateFlow.collectAsState()
+    val showUpdateTrigger by updateManager.showUpdatePopupTrigger.collectAsStateWithLifecycle()
+    val pendingUpdate by updatePrefs.pendingUpdateFlow.collectAsStateWithLifecycle()
     var activeUpdateDialogInfo by remember { mutableStateOf<com.omkarnub.kanri.data.update.AppUpdateInfo?>(null) }
 
     LaunchedEffect(showUpdateTrigger, pendingUpdate) {
@@ -167,7 +165,7 @@ fun MainNavigationScreen(
         }
     }
 
-    val widgetActionEvent by com.omkarnub.kanri.widget.KanriWidgetActions.pendingActionEvent.collectAsState()
+    val widgetActionEvent by com.omkarnub.kanri.widget.KanriWidgetActions.pendingActionEvent.collectAsStateWithLifecycle()
     LaunchedEffect(widgetActionEvent) {
         val event = widgetActionEvent ?: return@LaunchedEffect
         when (event.action) {
@@ -463,6 +461,7 @@ fun MainNavigationScreen(
 
         // Separate-window dialogs use native SurfaceFlinger window blur (no cross-window Haze)
         if (showAddTransactionDialog) {
+            val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
             AddTransactionDialog(
                 initialType = addTransactionInitialType,
                 categories = homeState.categories,
@@ -484,6 +483,7 @@ fun MainNavigationScreen(
         }
 
         if (showAddLendingDialog) {
+            val lendingHubState by lendingHubViewModel.uiState.collectAsStateWithLifecycle()
             val recentPeople = remember(lendingHubState.allPeopleSummaries) {
                 lendingHubState.allPeopleSummaries.map { it.displayName }
             }
@@ -527,6 +527,7 @@ fun MainNavigationScreen(
         }
 
         if (showSplitSheet) {
+            val lendingHubState by lendingHubViewModel.uiState.collectAsStateWithLifecycle()
             val existingPeople = remember(lendingHubState.allPeopleSummaries) {
                 lendingHubState.allPeopleSummaries.map { it.displayName }.distinct().filter { it.isNotBlank() }
             }
@@ -557,6 +558,7 @@ fun MainNavigationScreen(
         }
 
         if (showSetBudgetDialog) {
+            val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
             SetBudgetDialog(
                 currentBudget = homeState.monthlyBudget,
                 monthName = homeState.currentMonthName,

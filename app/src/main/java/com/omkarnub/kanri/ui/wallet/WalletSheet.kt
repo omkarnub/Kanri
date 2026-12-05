@@ -22,7 +22,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.omkarnub.kanri.data.db.BankAccountEntity
@@ -87,11 +87,11 @@ fun WalletSheet(
     val scope = rememberCoroutineScope()
     val db = remember { KanriDatabase.getDatabase(context) }
     val walletPrefs = remember { WalletPreferences.getInstance(context) }
-    val isSpoilerEnabled by walletPrefs.isBalanceSpoilerEnabledFlow.collectAsState()
+    val isSpoilerEnabled by walletPrefs.isBalanceSpoilerEnabledFlow.collectAsStateWithLifecycle()
     var isCashRevealed by remember(isSpoilerEnabled) { mutableStateOf(!isSpoilerEnabled) }
     var isOnlineRevealed by remember(isSpoilerEnabled) { mutableStateOf(!isSpoilerEnabled) }
-    val confirmedAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsState(initial = emptyList())
-    val pendingAccounts by remember { db.bankAccountDao().observePendingAccounts() }.collectAsState(initial = emptyList())
+    val confirmedAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val pendingAccounts by remember { db.bankAccountDao().observePendingAccounts() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val walletTxnRows = remember(recentTransactions) {
         recentTransactions.map { item ->
             val t = item.transaction

@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -140,7 +140,7 @@ fun GlassShaderBackground(
 ) {
     val context = LocalContext.current
     val themePrefs = remember { ThemePreferences.getInstance(context) }
-    val isAnimationEnabled by themePrefs.animateBackgroundFlow.collectAsState()
+    val isAnimationEnabled by themePrefs.animateBackgroundFlow.collectAsStateWithLifecycle()
     val isMotionCapable = GlassCapabilities.isMotionEnabled()
 
     val powerManager = remember(context) { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }

@@ -143,15 +143,21 @@ fun CrashLogsDialog(
                 )
             } else {
                 val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                val logDateFormatter = remember(currentLocale) {
+                    SimpleDateFormat("MMM dd, yyyy HH:mm:ss", currentLocale)
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(280.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(logs, key = { it.absolutePath }) { file ->
-                        val dateString = SimpleDateFormat("MMM dd, yyyy HH:mm:ss", currentLocale)
-                            .format(Date(file.lastModified()))
+                    items(
+                        items = logs,
+                        key = { it.absolutePath },
+                        contentType = { "crash_log_item" }
+                    ) { file ->
+                        val dateString = logDateFormatter.format(Date(file.lastModified()))
                         val isFatal = file.name.startsWith("fatal")
 
                         KanriGlassCard(

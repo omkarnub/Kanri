@@ -56,7 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -129,8 +129,8 @@ fun TransactionDetailScreen(
     val txWithCategoryFlow = remember(transactionId) {
         viewModel.observeTransactionWithCategory(transactionId)
     }
-    val item by txWithCategoryFlow.collectAsState(initial = null)
-    val homeUiState by viewModel.uiState.collectAsState()
+    val item by txWithCategoryFlow.collectAsStateWithLifecycle(initialValue = null)
+    val homeUiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     var showEditSheet by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }

@@ -12,7 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -171,7 +171,7 @@ open class MainActivity : FragmentActivity() {
         setContent {
             KanriTheme {
                 val onboardingPrefs = remember { OnboardingPreferences.getInstance(applicationContext) }
-                val hasCompletedOnboarding by onboardingPrefs.hasCompletedFlow.collectAsState()
+                val hasCompletedOnboarding by onboardingPrefs.hasCompletedFlow.collectAsStateWithLifecycle()
 
                 var isAppRendered by remember { mutableStateOf(false) }
                 var showSplashScreen by rememberSaveable { mutableStateOf(hasCompletedOnboarding) }
@@ -203,7 +203,7 @@ open class MainActivity : FragmentActivity() {
                             }
                     ) {
                         var isTestingLock by remember { mutableStateOf(false) }
-                        val isLocked by SecurityManager.isAppLocked.collectAsState()
+                        val isLocked by SecurityManager.isAppLocked.collectAsStateWithLifecycle()
 
                         if (!hasCompletedOnboarding) {
                             OnboardingScreen(

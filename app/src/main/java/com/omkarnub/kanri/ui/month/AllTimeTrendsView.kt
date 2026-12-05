@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,6 +50,7 @@ fun AllTimeTrendsView(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberKanriHaptics()
+    val sortedMonths = remember(state.monthlyTrends) { state.monthlyTrends.reversed() }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -138,8 +140,11 @@ fun AllTimeTrendsView(
         }
 
         // 5. Itemized Chronological Month Cards (Newest First)
-        val sortedMonths = state.monthlyTrends.reversed()
-        items(sortedMonths, key = { it.monthKey }) { monthItem ->
+        items(
+            items = sortedMonths,
+            key = { it.monthKey },
+            contentType = { "month_trajectory_card" }
+        ) { monthItem ->
             MonthTrajectoryCard(
                 item = monthItem,
                 onClick = { onSelectMonth(monthItem.year, monthItem.month) }
