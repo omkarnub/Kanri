@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
 
 object SecurityManager {
 
@@ -17,8 +18,7 @@ object SecurityManager {
     private var prefs: SecurityPreferences? = null
     @Volatile
     private var isUnlockedInCurrentSession: Boolean = false
-    @Volatile
-    private var isReceiverRegistered: Boolean = false
+    private val isReceiverRegistered = AtomicBoolean(false)
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -43,10 +43,19 @@ object SecurityManager {
             _isAppLocked.value = false
         }
 
-        if (!isReceiverRegistered) {
+        if (isReceiverRegistered.compareAndSet(false, true)) {
             val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
-            ContextCompat.registerReceiver(appContext, screenOffReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            isReceiverRegistered = true
+            try {
+                ContextCompat.registerReceiver(appContext, screenOffReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            } catch (_: Exception) {
+                isReceiverRegistered.set(false)
+            }
+        }
+    }
+
+    fun unregister(context: Context) {
+        if (isReceiverRegistered.compareAndSet(true, false)) {
+            runCatching { context.applicationContext.unregisterReceiver(screenOffReceiver) }
         }
     }
 

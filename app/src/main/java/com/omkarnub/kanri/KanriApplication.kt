@@ -1,6 +1,7 @@
 package com.omkarnub.kanri
 
 import android.app.Application
+import android.os.StrictMode
 import com.omkarnub.kanri.data.crash.CrashLogger
 import com.omkarnub.kanri.data.export.ExportScheduler
 import com.omkarnub.kanri.data.lending.LendingReminderScheduler
@@ -19,6 +20,25 @@ class KanriApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectNetwork()
+                    .detectCustomSlowCalls()
+                    .penaltyLog()
+                    .build()
+            )
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectLeakedClosableObjects()
+                    .detectActivityLeaks()
+                    .detectLeakedRegistrationObjects()
+                    .penaltyLog()
+                    .build()
+            )
+        }
         CrashLogger.install(this)
         applicationScope.launch {
             val steps: List<Pair<String, () -> Unit>> = listOf(

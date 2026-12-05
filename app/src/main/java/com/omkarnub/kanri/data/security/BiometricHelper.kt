@@ -34,6 +34,32 @@ object BiometricHelper {
         onError: (errorCode: Int, errString: CharSequence) -> Unit = { _, _ -> },
         onFailed: () -> Unit = {}
     ) {
+        val status = canAuthenticate(activity)
+        when (status) {
+            BiometricManager.BIOMETRIC_SUCCESS -> Unit
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
+                onError(
+                    BiometricPrompt.ERROR_NO_BIOMETRICS,
+                    "No screen lock, fingerprint, or face unlock is enrolled on this device."
+                )
+                return
+            }
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE,
+            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE,
+            BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED,
+            BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED -> {
+                onError(
+                    BiometricPrompt.ERROR_HW_UNAVAILABLE,
+                    "Biometric or device credential authentication is currently unavailable."
+                )
+                return
+            }
+            else -> {
+                onError(BiometricPrompt.ERROR_HW_UNAVAILABLE, "Device authentication is unavailable.")
+                return
+            }
+        }
+
         val executor = ContextCompat.getMainExecutor(activity)
         val biometricPrompt = BiometricPrompt(
             activity,
@@ -64,6 +90,10 @@ object BiometricHelper {
             )
             .build()
 
-        biometricPrompt.authenticate(promptInfo)
+        try {
+            biometricPrompt.authenticate(promptInfo)
+        } catch (e: Exception) {
+            onError(BiometricPrompt.ERROR_CANCELED, e.message ?: "Unable to start authentication.")
+        }
     }
 }

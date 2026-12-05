@@ -1,6 +1,9 @@
 package com.omkarnub.kanri.ui.security
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,29 +52,53 @@ fun LockScreen(
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var needsCredentialSetup by remember { mutableStateOf(false) }
 
     BackHandler {
         activity?.finish()
     }
 
     fun triggerSystemLock() {
-        if (activity != null) {
-            BiometricHelper.showBiometricPrompt(
-                activity = activity,
-                title = "Unlock Kanri",
-                subtitle = "Confirm your fingerprint, face, or phone lock to continue",
-                onSuccess = {
-                    statusMessage = null
-                    onUnlocked()
-                },
-                onError = { _, errString ->
-                    statusMessage = errString.toString()
-                },
-                onFailed = {
-                    statusMessage = "Authentication failed. Try again."
-                }
-            )
+        val hostActivity = activity
+        if (hostActivity == null) {
+            statusMessage = "Unable to show lock prompt in this window context."
+            return
         }
+        needsCredentialSetup = false
+        BiometricHelper.showBiometricPrompt(
+            activity = hostActivity,
+            title = "Unlock Kanri",
+            subtitle = "Confirm your fingerprint, face, or phone lock to continue",
+            onSuccess = {
+                statusMessage = null
+                needsCredentialSetup = false
+                onUnlocked()
+            },
+            onError = { errorCode, errString ->
+                when (errorCode) {
+                    BiometricPrompt.ERROR_NO_BIOMETRICS -> {
+                        needsCredentialSetup = true
+                        statusMessage = "No screen lock or biometric is set up on this phone. Open Security Settings to add a PIN or fingerprint."
+                    }
+                    BiometricPrompt.ERROR_LOCKOUT -> {
+                        statusMessage = "Too many failed attempts. Wait 30 seconds and tap Unlock Now."
+                    }
+                    BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> {
+                        statusMessage = "Biometrics temporarily locked. Tap Unlock Now to use your device PIN or pattern."
+                    }
+                    BiometricPrompt.ERROR_USER_CANCELED,
+                    BiometricPrompt.ERROR_NEGATIVE_BUTTON -> {
+                        statusMessage = "Unlock canceled. Tap Unlock Now to try again."
+                    }
+                    else -> {
+                        statusMessage = errString.toString().ifBlank { "Authentication failed. Tap Unlock Now to retry." }
+                    }
+                }
+            },
+            onFailed = {
+                statusMessage = "Authentication failed. Try again."
+            }
+        )
     }
 
     // Automatically invoke Android's native system lock prompt when LockScreen appears
@@ -156,6 +184,27 @@ fun LockScreen(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
+                        if (needsCredentialSetup) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                        )
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    text = "Open Security Settings",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = tokens?.accent ?: MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
             }

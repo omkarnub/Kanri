@@ -304,6 +304,12 @@ fun OnboardingScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            webViewInstance?.apply {
+                stopLoading()
+                removeJavascriptInterface("AndroidBridge")
+                destroy()
+            }
+            webViewInstance = null
         }
     }
 
@@ -437,6 +443,8 @@ fun OnboardingScreen(
                                 ViewGroup.LayoutParams.MATCH_PARENT
                             )
                             settings.apply {
+                                // Only local file:///android_asset/ onboarding HTML is loaded; remote URLs and file access are blocked.
+                                @android.annotation.SuppressLint("SetJavaScriptEnabled")
                                 javaScriptEnabled = true
                                 domStorageEnabled = false
                                 allowFileAccess = false

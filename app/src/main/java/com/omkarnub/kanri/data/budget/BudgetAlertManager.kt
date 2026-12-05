@@ -35,7 +35,13 @@ object BudgetAlertManager {
         val spentPaise = MoneyMath.toPaise(spentAmount)
         if (budgetPaise <= 0L || spentPaise <= 0L) return null
 
-        val percentUsed = ((spentPaise * 100L) / budgetPaise).toInt()
+        val percentUsed = if (spentPaise >= budgetPaise) {
+            THRESHOLD_EXCEEDED
+        } else {
+            ((spentPaise.toBigDecimal().multiply(java.math.BigDecimal(100)))
+                .divide(budgetPaise.toBigDecimal(), 0, java.math.RoundingMode.DOWN))
+                .toInt()
+        }
         return when {
             percentUsed >= THRESHOLD_EXCEEDED && lastAlerted < THRESHOLD_EXCEEDED -> THRESHOLD_EXCEEDED
             percentUsed >= THRESHOLD_WARNING && lastAlerted < THRESHOLD_WARNING -> THRESHOLD_WARNING

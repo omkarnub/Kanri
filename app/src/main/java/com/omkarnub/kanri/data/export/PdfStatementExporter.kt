@@ -51,7 +51,7 @@ object PdfStatementExporter {
         // =========================================================================
         val headerHeight = 44f
 
-        if (logoBitmap != null) {
+        if (logoBitmap != null && logoBitmap.height > 0 && logoBitmap.width > 0) {
             val targetHeight = 16f
             val targetWidth = targetHeight * (logoBitmap.width.toFloat() / logoBitmap.height.toFloat())
             canvas.drawBitmap(

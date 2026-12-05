@@ -92,9 +92,9 @@ object AllTimeTrendsCalculator {
                 ((netSavings / received) * 100.0).toFloat().coerceIn(-100f, 100f)
             } else 0f
 
-            val momSpendDelta: Double? = if (prevSpent != null && prevSpent!! > 0) {
-                ((spent - prevSpent!!) / prevSpent!!) * 100.0
-            } else null
+            val momSpendDelta: Double? = prevSpent?.takeIf { it > 0.0 }?.let { prev ->
+                ((spent - prev) / prev) * 100.0
+            }
 
             val item = MonthTrendItem(
                 year = y,
