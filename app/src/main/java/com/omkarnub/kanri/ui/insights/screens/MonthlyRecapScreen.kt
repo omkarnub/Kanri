@@ -101,14 +101,15 @@ fun MonthlyRecapScreen(
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { uri: Uri? ->
-        if (uri != null && pendingSaveBitmap != null) {
+        val bitmapToSave = pendingSaveBitmap
+        if (uri != null && bitmapToSave != null) {
             try {
                 context.contentResolver.openOutputStream(uri)?.use { stream ->
-                    pendingSaveBitmap!!.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                    bitmapToSave.compress(Bitmap.CompressFormat.PNG, 100, stream)
                 }
                 Toast.makeText(context, "Recap card saved to device", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Failed to save: ${e.message}", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "Could not save recap card. Please try again.", Toast.LENGTH_SHORT).show()
             }
         }
         pendingSaveBitmap = null
@@ -288,7 +289,7 @@ fun MonthlyRecapScreen(
                                     val bitmap = imageBitmap.asAndroidBitmap()
                                     shareBitmap(context, bitmap, data.yearMonth)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "Share failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Unable to share recap card. Please try again.", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
@@ -320,7 +321,7 @@ fun MonthlyRecapScreen(
                                     val filename = "Kanri_Recap_${data.yearMonth}.png"
                                     saveLauncher.launch(filename)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "Save failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Unable to save recap card. Please try again.", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
@@ -370,6 +371,6 @@ private fun shareBitmap(context: Context, bitmap: Bitmap, yearMonth: YearMonth) 
         }
         context.startActivity(Intent.createChooser(shareIntent, "Share Monthly Recap"))
     } catch (e: Exception) {
-        Toast.makeText(context, "Failed to share image: ${e.message}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Unable to share recap image on this device", Toast.LENGTH_SHORT).show()
     }
 }

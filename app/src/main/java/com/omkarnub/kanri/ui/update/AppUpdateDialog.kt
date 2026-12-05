@@ -439,12 +439,12 @@ fun AppUpdateDialog(
                                                 if (exc is SecurityException) {
                                                     updateState = UpdateState.PERMISSION_NEEDED
                                                 } else {
-                                                    errorMessage = exc.message
+                                                    errorMessage = "Unable to start installation. Please try again."
                                                     updateState = UpdateState.FAILED
                                                 }
                                             }
                                         }.onFailure { exc ->
-                                            errorMessage = exc.localizedMessage ?: "Download failed"
+                                            errorMessage = "Download failed. Please check your connection and try again."
                                             updateState = UpdateState.FAILED
                                             haptics.warning()
                                         }
@@ -486,7 +486,7 @@ fun AppUpdateDialog(
                                             if (exc is SecurityException) {
                                                 updateState = UpdateState.PERMISSION_NEEDED
                                             } else {
-                                                errorMessage = exc.message
+                                                errorMessage = "Unable to start installation. Please try again."
                                                 updateState = UpdateState.FAILED
                                             }
                                         }

@@ -107,7 +107,7 @@ fun AvatarCropDialog(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.12f))
                     ) {
@@ -132,7 +132,7 @@ fun AvatarCropDialog(
                             panOffset = Offset.Zero
                         },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.12f))
                     ) {

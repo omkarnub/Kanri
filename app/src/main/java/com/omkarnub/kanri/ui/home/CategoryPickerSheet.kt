@@ -351,7 +351,7 @@ fun CategoryPickerSheet(
                                         isSearchOpen = !isSearchOpen
                                         if (!isSearchOpen) searchQuery = ""
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isSearchOpen) Icons.Default.Close else Icons.Default.Search,
@@ -367,7 +367,7 @@ fun CategoryPickerSheet(
                                         haptics.click()
                                         isCreatingCategory = true
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
@@ -806,7 +806,7 @@ fun CreateCustomCategoryView(
                     haptics.tick()
                     onBack()
                 },
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,

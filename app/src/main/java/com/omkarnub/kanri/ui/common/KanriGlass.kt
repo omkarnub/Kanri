@@ -33,10 +33,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
@@ -66,6 +71,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -1045,6 +1051,7 @@ fun KanriModalBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .imePadding()
             ) {
                 if (dragHandle != null) {
                     Box(
@@ -1170,7 +1177,10 @@ fun KanriGlassDialog(
         val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .imePadding(),
             contentAlignment = Alignment.Center
         ) {
             Surface(
@@ -1298,6 +1308,7 @@ fun KanriGlassButton(
 
     Box(
         modifier = modifier
+            .alpha(if (enabled) 1f else 0.45f)
             .kanriGlass(
                 level = level,
                 shape = shape,
@@ -1380,7 +1391,9 @@ fun KanriGlassAlertDialog(
 ) {
     KanriGlassDialog(
         onDismissRequest = onDismissRequest,
-        modifier = modifier.fillMaxWidth(0.92f),
+        modifier = modifier
+            .widthIn(max = 560.dp)
+            .fillMaxWidth(0.92f),
         shape = shape,
         properties = properties
     ) {
@@ -1420,6 +1433,7 @@ fun KanriGlassAlertDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .padding(bottom = 20.dp)
                 ) {
                     CompositionLocalProvider(
@@ -1462,12 +1476,15 @@ fun KanriGlassDatePickerDialog(
 ) {
     KanriGlassDialog(
         onDismissRequest = onDismissRequest,
-        modifier = modifier.fillMaxWidth(0.95f),
+        modifier = modifier
+            .widthIn(max = 560.dp)
+            .fillMaxWidth(0.95f),
         shape = shape
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

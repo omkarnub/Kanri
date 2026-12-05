@@ -335,7 +335,7 @@ fun NeedsReviewSheet(
                                             selectedTransaction = null
                                         }
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -374,7 +374,7 @@ fun NeedsReviewSheet(
                                             isSearchOpen = !isSearchOpen
                                             if (!isSearchOpen) searchQuery = ""
                                         },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = if (isSearchOpen) Icons.Default.Close else Icons.Default.Search,
@@ -389,7 +389,7 @@ fun NeedsReviewSheet(
                                             haptics.click()
                                             isCreatingCategory = true
                                         },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Add,

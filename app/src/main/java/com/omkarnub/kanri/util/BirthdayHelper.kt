@@ -119,7 +119,9 @@ object BirthdayHelper {
             nm.notify(NOTIFICATION_ID_BIRTHDAY, notification)
 
             userPrefs.lastBirthdayNotifiedYear = today.year
-            Log.i(TAG, "Successfully triggered birthday notification for $firstName")
+            if (com.omkarnub.kanri.BuildConfig.DEBUG) {
+                Log.i(TAG, "Successfully triggered birthday notification")
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to send birthday notification", e)
         }

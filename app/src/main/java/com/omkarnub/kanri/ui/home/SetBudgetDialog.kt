@@ -168,7 +168,7 @@ fun SetBudgetDialog(
                                 isError = false
                             },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .kanriPressFeedback(pressedScale = 0.88f)
@@ -286,7 +286,7 @@ fun SetBudgetDialog(
                                 isError = false
                             },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .kanriPressFeedback(pressedScale = 0.88f)

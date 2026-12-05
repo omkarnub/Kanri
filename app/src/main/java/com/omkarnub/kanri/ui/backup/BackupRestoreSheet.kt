@@ -104,7 +104,7 @@ fun BackupRestoreSheet(
                     Toast.makeText(context, "Backup exported successfully!", Toast.LENGTH_SHORT).show()
                 }.onFailure { error ->
                     haptics.warning()
-                    errorMessage = "Export failed: ${error.localizedMessage}"
+                    errorMessage = "Could not export backup. Please check storage permissions and try again."
                 }
             }
         }
@@ -453,7 +453,7 @@ fun BackupRestoreSheet(
                                             Toast.makeText(context, "Database restored successfully!", Toast.LENGTH_LONG).show()
                                         }.onFailure { error ->
                                             haptics.warning()
-                                            errorMessage = "Restore failed: ${error.localizedMessage}"
+                                            errorMessage = "Could not restore backup. Check your passphrase and ensure the file is a valid Kanri backup."
                                         }
                                     }
                                 }

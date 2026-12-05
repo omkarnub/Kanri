@@ -101,7 +101,7 @@ fun BudgetVsActualSection(
                 if (data.overallBudget > 0) {
                     IconButton(
                         onClick = { onEditBudgetClick(null) },
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Edit,
@@ -396,7 +396,7 @@ private fun CategoryBudgetRowView(
 
                 IconButton(
                     onClick = onEdit,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,

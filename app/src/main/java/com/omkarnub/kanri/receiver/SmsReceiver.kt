@@ -182,8 +182,6 @@ class SmsReceiver : BroadcastReceiver() {
                         }
                         is DeduplicationResult.Enriched -> {
                             if (com.omkarnub.kanri.BuildConfig.DEBUG) {
-                                if (BuildConfig.DEBUG) Log.i(TAG, "SMS enriched existing transaction ${result.id}")
-                            } else {
                                 Log.i(TAG, "SMS enriched existing transaction ${result.id}")
                             }
                             DevCaptureLogger.logDeduplicationMerge(

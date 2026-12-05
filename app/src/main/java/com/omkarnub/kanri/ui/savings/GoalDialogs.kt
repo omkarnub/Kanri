@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.SwapVert
 import com.omkarnub.kanri.ui.common.GlassLevel
 import com.omkarnub.kanri.ui.common.KanriGlassCard
 import com.omkarnub.kanri.ui.common.KanriModalBottomSheet
-import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog as AlertDialog
+import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import com.omkarnub.kanri.ui.common.kanriPrimaryButtonColors
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -138,7 +138,7 @@ fun AddEditSavingsGoalDialog(
         SavingsGoalCalculator.calculateRequiredMonthlySavings(savedVal, targetVal, targetDateMillis)
     }
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(24.dp),
@@ -529,7 +529,7 @@ fun AdjustGoalFundsDialog(
     }
     val newPercent = SavingsGoalCalculator.calculateProgressPercentage(newProjectedAmount, goal.targetAmount)
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(24.dp),
@@ -851,7 +851,7 @@ fun GoalDetailsSheet(
                             haptics.click()
                             onEditGoal()
                         },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Edit,
@@ -865,7 +865,7 @@ fun GoalDetailsSheet(
                             haptics.warning()
                             onDeleteGoal()
                         },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
@@ -1160,7 +1160,7 @@ fun DeleteGoalConfirmDialog(
     onConfirm: () -> Unit
 ) {
     val haptics = rememberKanriHaptics()
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),

@@ -498,7 +498,7 @@ private fun ThemedInstantPopupCardContent(
                         onDismiss()
                     },
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(44.dp)
                         .align(Alignment.CenterEnd)
                 ) {
                     Icon(
@@ -652,7 +652,7 @@ private fun ThemedInstantPopupCardContent(
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(
                                         onClick = { searchQuery = "" },
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
@@ -770,7 +770,7 @@ private fun ThemedInstantPopupCardContent(
                             if (noteText.isNotEmpty()) {
                                 IconButton(
                                     onClick = { noteText = "" },
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,

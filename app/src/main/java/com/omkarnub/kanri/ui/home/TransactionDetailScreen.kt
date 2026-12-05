@@ -167,7 +167,8 @@ fun TransactionDetailScreen(
             .fillMaxSize()
             .then(screenBgModifier)
     ) {
-        if (item == null) {
+        val currentItem = item
+        if (currentItem == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -180,8 +181,8 @@ fun TransactionDetailScreen(
                 )
             }
         } else {
-            val tx = item!!.transaction
-            val category = item!!.category
+            val tx = currentItem.transaction
+            val category = currentItem.category
             val isTransfer = tx.isTransfer
             val isDebit = tx.type.equals("DEBIT", ignoreCase = true)
             val merchantTitle = when {
@@ -868,7 +869,7 @@ fun TransactionDetailScreen(
                                                 haptics.click()
                                                 Toast.makeText(context, "Reference number copied", Toast.LENGTH_SHORT).show()
                                             },
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(44.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.ContentCopy,
@@ -1019,7 +1020,7 @@ fun TransactionDetailScreen(
                                             haptics.click()
                                             Toast.makeText(context, "SMS text copied", Toast.LENGTH_SHORT).show()
                                         },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.ContentCopy,
@@ -1093,7 +1094,7 @@ fun TransactionDetailScreen(
             // =================================================================
             if (showCategoryPickerSheet) {
                 CategoryPickerSheet(
-                    targetTransaction = item!!,
+                    targetTransaction = currentItem,
                     categories = homeUiState.categories,
                     onDismiss = { showCategoryPickerSheet = false },
                     onCategorySelected = { catId, note ->
@@ -1312,7 +1313,7 @@ private fun EditTransactionSheet(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",

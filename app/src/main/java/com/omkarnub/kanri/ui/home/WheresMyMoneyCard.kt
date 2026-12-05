@@ -239,7 +239,7 @@ fun ManageMoneyBalanceCard(
                             isCashRevealed = target
                             isOnlineRevealed = target
                         },
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = if (areAllRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
@@ -288,7 +288,7 @@ fun ManageMoneyBalanceCard(
                                 haptics.click()
                                 isCashRevealed = !isCashRevealed
                             },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Icon(
                                 imageVector = if (isCashRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
@@ -432,7 +432,7 @@ fun ManageMoneyBalanceCard(
                                         haptics.click()
                                         isOnlineRevealed = !isOnlineRevealed
                                     },
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isOnlineRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,

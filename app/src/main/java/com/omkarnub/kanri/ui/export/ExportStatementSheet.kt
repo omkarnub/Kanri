@@ -132,7 +132,7 @@ fun ExportStatementSheet(
                     Toast.makeText(context, "Statement exported successfully!", Toast.LENGTH_SHORT).show()
                 }.onFailure { err ->
                     haptics.warning()
-                    errorMessage = "Export failed: ${err.localizedMessage}"
+                    errorMessage = "Could not export statement. Please check available storage and try again."
                 }
             }
         }
@@ -246,7 +246,7 @@ fun ExportStatementSheet(
                                         }
                                         context.startActivity(Intent.createChooser(shareIntent, "Share Statement"))
                                     } catch (e: Exception) {
-                                        Toast.makeText(context, "Cannot share: ${e.message}", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Unable to share statement on this device", Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 modifier = Modifier.weight(1f),

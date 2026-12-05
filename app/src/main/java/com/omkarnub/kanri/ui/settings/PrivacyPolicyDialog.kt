@@ -221,8 +221,12 @@ fun PrivacyPolicyDialog(
                     )
                     try {
                         context.startActivity(browserIntent)
-                    } catch (e: Exception) {
-                        // Ignore
+                    } catch (_: Exception) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "No browser app found to open link",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
                     }
                 },
                 shape = RoundedCornerShape(10.dp)

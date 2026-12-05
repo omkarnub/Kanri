@@ -683,7 +683,7 @@ fun GoalsScreen(
                                             haptics.click()
                                             adjustFundsGoal = goal
                                         },
-                                        modifier = Modifier.size(34.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.SwapVert,
@@ -699,7 +699,7 @@ fun GoalsScreen(
                                             haptics.click()
                                             goalToEdit = goal
                                         },
-                                        modifier = Modifier.size(34.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,

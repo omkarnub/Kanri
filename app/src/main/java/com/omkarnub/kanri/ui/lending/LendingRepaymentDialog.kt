@@ -277,7 +277,7 @@ fun LendingRepaymentDialog(
                                     isManualInput = false
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                             ) {
@@ -385,7 +385,7 @@ fun LendingRepaymentDialog(
                                     isManualInput = false
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                             ) {

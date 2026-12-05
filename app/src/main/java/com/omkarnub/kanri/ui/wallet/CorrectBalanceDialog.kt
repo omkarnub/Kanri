@@ -109,7 +109,7 @@ fun CorrectBalanceDialog(
                             haptics.tick()
                             onDismiss()
                         },
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,

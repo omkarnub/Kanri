@@ -576,7 +576,7 @@ fun SplitExpenseEntryDialog(
                                                             },
                                                             enabled = peopleCount > 2,
                                                             modifier = Modifier
-                                                                .size(36.dp)
+                                                                .size(44.dp)
                                                                 .clip(CircleShape)
                                                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                                         ) {
@@ -597,7 +597,7 @@ fun SplitExpenseEntryDialog(
                                                             },
                                                             enabled = peopleCount < 20,
                                                             modifier = Modifier
-                                                                .size(36.dp)
+                                                                .size(44.dp)
                                                                 .clip(CircleShape)
                                                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                                         ) {

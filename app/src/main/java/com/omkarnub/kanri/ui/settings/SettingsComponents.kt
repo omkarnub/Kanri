@@ -125,7 +125,7 @@ import com.omkarnub.kanri.ui.common.AVAILABLE_CATEGORY_ICONS
 import com.omkarnub.kanri.ui.common.CategoryIcon
 import com.omkarnub.kanri.ui.common.GlassBackgroundType
 import com.omkarnub.kanri.ui.common.GlassLevel
-import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog as AlertDialog
+import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import com.omkarnub.kanri.ui.common.KanriGlassCard
 import com.omkarnub.kanri.ui.common.KanriModalBottomSheet
 import com.omkarnub.kanri.ui.common.kanriGlassTextFieldColors
@@ -896,7 +896,7 @@ fun SelectCurrencyDialog(
         }
     }
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -1056,7 +1056,7 @@ fun BudgetCycleStartDialog(
     var selectedDay by remember { androidx.compose.runtime.mutableIntStateOf(currentDay) }
     val haptics = rememberKanriHaptics()
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -1155,7 +1155,7 @@ fun CategoryEditCreateDialog(
         mutableStateOf(category?.iconName ?: AVAILABLE_CATEGORY_ICONS.first().iconName)
     }
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -1247,7 +1247,7 @@ fun ContactUsDialog(onDismiss: () -> Unit) {
     val haptics = rememberKanriHaptics()
     val email = "support@kanri.app"
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Contact Support", fontWeight = FontWeight.Bold, fontFamily = GoogleSansFlex) },
         text = {
@@ -1282,7 +1282,7 @@ fun ContactUsDialog(onDismiss: () -> Unit) {
                                 haptics.tick()
                                 Toast.makeText(context, "Email copied to clipboard", Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
@@ -1331,7 +1331,7 @@ fun SuggestFeatureDialog(onDismiss: () -> Unit) {
     val categories = listOf("Analytics", "Automation", "Budgeting", "UI & Design", "Other")
     var selectedCategory by remember { mutableStateOf(categories.first()) }
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Suggest a Feature", fontWeight = FontWeight.Bold, fontFamily = GoogleSansFlex) },
         text = {
@@ -1721,7 +1721,7 @@ fun CategoryReorderSheet(
                                         }
                                     },
                                     enabled = !isFirst,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.KeyboardArrowUp,
@@ -1744,7 +1744,7 @@ fun CategoryReorderSheet(
                                         }
                                     },
                                     enabled = !isLast,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.KeyboardArrowDown,
@@ -1757,7 +1757,7 @@ fun CategoryReorderSheet(
                                 if (cat.isCustom) {
                                     IconButton(
                                         onClick = { onEditCategory(cat) },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
@@ -1768,7 +1768,7 @@ fun CategoryReorderSheet(
                                     }
                                     IconButton(
                                         onClick = { onDeleteCategory(cat) },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,

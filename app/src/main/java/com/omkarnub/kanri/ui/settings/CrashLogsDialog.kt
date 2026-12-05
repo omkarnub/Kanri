@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import com.omkarnub.kanri.ui.common.GlassLevel
 import com.omkarnub.kanri.ui.common.KanriGlassCard
-import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog as AlertDialog
+import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -62,16 +62,16 @@ fun CrashLogsDialog(
     var logs by remember { mutableStateOf(CrashLogger.getCrashLogs(context)) }
     var selectedFile by remember { mutableStateOf<File?>(null) }
 
-    if (selectedFile != null) {
-        val fileContent = remember(selectedFile) {
-            try { selectedFile!!.readText() } catch (e: Exception) { "Error reading file: ${e.message}" }
+    selectedFile?.let { activeFile ->
+        val fileContent = remember(activeFile) {
+            try { activeFile.readText() } catch (_: Exception) { "Unable to read this crash log file." }
         }
 
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { selectedFile = null },
             title = {
                 Text(
-                    text = selectedFile!!.name,
+                    text = activeFile.name,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -94,7 +94,7 @@ fun CrashLogsDialog(
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = {
-                        shareLogFile(context, selectedFile!!)
+                        shareLogFile(context, activeFile)
                     }) {
                         Icon(
                             imageVector = Icons.Default.Share,
@@ -110,7 +110,7 @@ fun CrashLogsDialog(
         )
     }
 
-    AlertDialog(
+    KanriGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(
@@ -189,7 +189,7 @@ fun CrashLogsDialog(
                                 }
                                 IconButton(
                                     onClick = { shareLogFile(context, file) },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Share,

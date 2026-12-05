@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,7 +46,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import com.omkarnub.kanri.ui.common.GlassLevel
 import com.omkarnub.kanri.ui.common.KanriGlassCard
-import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog as AlertDialog
+import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import com.omkarnub.kanri.ui.common.KanriGlassDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -167,7 +168,9 @@ fun SmartMerchantRulesScreen(
     val tokens = LocalKanriGlass.current
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding(),
         containerColor = if (tokens != null) Color.Transparent else MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -224,7 +227,7 @@ fun SmartMerchantRulesScreen(
                             showAddDialog = true
                         },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primaryContainer)
                     ) {
@@ -635,7 +638,7 @@ fun SmartMerchantRulesScreen(
     // -------------------------------------------------------------------------
     if (ruleToDelete != null) {
         val rule = ruleToDelete!!
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { ruleToDelete = null },
             icon = {
                 Icon(
@@ -770,7 +773,7 @@ private fun RuleItemCard(
             // Apply To Past Button
             IconButton(
                 onClick = onApplyToPast,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.AutoFixHigh,
@@ -783,7 +786,7 @@ private fun RuleItemCard(
             // Edit Button
             IconButton(
                 onClick = onEdit,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Edit,
@@ -796,7 +799,7 @@ private fun RuleItemCard(
             // Delete Button
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,

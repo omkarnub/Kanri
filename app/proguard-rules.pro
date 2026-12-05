@@ -14,8 +14,6 @@
 # Legacy SQLCipher package warnings if referenced transitively
 -dontwarn net.sqlcipher.**
 -dontwarn net.zetetic.**
--dontwarn com.google.errorprone.annotations.**
--dontwarn javax.annotation.**
 
 # Preserve WebView @JavascriptInterface callbacks (OnboardingScreen bridge)
 -keepclassmembers class * {

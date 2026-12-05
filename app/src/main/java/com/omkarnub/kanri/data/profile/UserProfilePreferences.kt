@@ -130,47 +130,46 @@ class UserProfilePreferences(context: Context) {
                 bitmap
             }
 
-            scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 90, outputStream)
-            outputStream.flush()
-            outputStream.close()
+            outputStream.use { stream ->
+                scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)
+                stream.flush()
+            }
 
             profilePhotoPath = file.absolutePath
             true
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             false
         }
     }
 
     fun savePhotoFromUri(sourceUri: Uri): Boolean {
         return try {
-            val inputStream = appContext.contentResolver.openInputStream(sourceUri) ?: return false
-            val bitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream.close()
-            if (bitmap == null) return false
+            val bitmap = appContext.contentResolver.openInputStream(sourceUri)?.use { inputStream ->
+                BitmapFactory.decodeStream(inputStream)
+            } ?: return false
             saveBitmapInternal(bitmap)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             false
         }
     }
 
     suspend fun savePhotoFromUrl(url: String): Boolean = withContext(Dispatchers.IO) {
+        var connection: java.net.HttpURLConnection? = null
         try {
-            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
-            connection.doInput = true
-            connection.connect()
-            val inputStream = connection.inputStream
-            val bitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream.close()
-            connection.disconnect()
-            if (bitmap == null) return@withContext false
+            connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 10000
+                doInput = true
+                connect()
+            }
+            val bitmap = connection.inputStream.use { inputStream ->
+                BitmapFactory.decodeStream(inputStream)
+            } ?: return@withContext false
             saveBitmapInternal(bitmap)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             false
+        } finally {
+            connection?.disconnect()
         }
     }
 
@@ -180,8 +179,8 @@ class UserProfilePreferences(context: Context) {
             if (file.exists()) {
                 file.delete()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
+            // Non-fatal: file may already be deleted
         }
         profilePhotoPath = null
     }

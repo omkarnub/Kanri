@@ -507,7 +507,9 @@ fun OnboardingScreen(
                                     error: android.webkit.WebResourceError?
                                 ) {
                                     super.onReceivedError(view, request, error)
-                                    android.util.Log.e("ShanShuiWebView", "WebView error: ${error?.description} (${error?.errorCode}) url: ${request?.url}")
+                                    if (com.omkarnub.kanri.BuildConfig.DEBUG) {
+                                        android.util.Log.e("ShanShuiWebView", "WebView error: ${error?.description} (${error?.errorCode})")
+                                    }
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {

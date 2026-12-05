@@ -176,7 +176,7 @@ fun ProfileScreen(
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure {
                     haptics.warning()
-                    Toast.makeText(context, "Export failed: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Could not export backup. Please try again.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -326,7 +326,7 @@ fun ProfileScreen(
                                 ).show()
                             }.onFailure { err ->
                                 haptics.warning()
-                                Toast.makeText(context, "Restore failed: ${err.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Could not restore backup. Check your passphrase and file.", Toast.LENGTH_SHORT).show()
                             }
                         }
                     },

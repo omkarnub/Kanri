@@ -127,7 +127,7 @@ import com.omkarnub.kanri.data.wallet.AtmWithdrawalMode
 import com.omkarnub.kanri.data.wallet.WalletPreferences
 import com.omkarnub.kanri.data.wallet.WalletRepository
 import com.omkarnub.kanri.ui.common.GlassBackgroundType
-import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog as AlertDialog
+import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import com.omkarnub.kanri.ui.common.kanriGlassTextFieldColors
 import com.omkarnub.kanri.ui.common.kanriPrimaryButtonColors
 import com.omkarnub.kanri.ui.export.ExportStatementSheet
@@ -272,7 +272,7 @@ fun SettingsScreen(
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure {
                     haptics.warning()
-                    Toast.makeText(context, "Export failed: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Could not export backup. Please try again.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -354,7 +354,7 @@ fun SettingsScreen(
 
     if (showIconRestartDialog && pendingIconStyle != null) {
         val targetStyle = pendingIconStyle!!
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = {
                 showIconRestartDialog = false
                 pendingIconStyle = null
@@ -485,7 +485,7 @@ fun SettingsScreen(
 
     if (categoryToDelete != null) {
         val cat = categoryToDelete!!
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { categoryToDelete = null },
             icon = {
                 Icon(
@@ -584,7 +584,7 @@ fun SettingsScreen(
     }
 
     if (showResetWalletsDialog) {
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { showResetWalletsDialog = false },
             icon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Reset Opening Balances?", fontWeight = FontWeight.Bold, fontFamily = GoogleSansFlex) },
@@ -616,7 +616,7 @@ fun SettingsScreen(
 
     // Direct Export Dialog
     if (showExportBackupDialog) {
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { showExportBackupDialog = false },
             icon = { Icon(Icons.Default.CloudUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp)) },
             title = { Text("Export Offline Backup", fontWeight = FontWeight.Bold, fontFamily = GoogleSansFlex) },
@@ -662,7 +662,7 @@ fun SettingsScreen(
     // Direct Restore Dialog
     if (pendingRestoreUri != null) {
         val targetUri = pendingRestoreUri!!
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { pendingRestoreUri = null },
             icon = { Icon(Icons.Default.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp)) },
             title = {
@@ -727,7 +727,7 @@ fun SettingsScreen(
                                 Toast.makeText(context, "Restored ${stats.transactionCount} transactions successfully", Toast.LENGTH_SHORT).show()
                             }.onFailure { err ->
                                 haptics.warning()
-                                Toast.makeText(context, "Restore failed: ${err.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Could not restore backup. Check your passphrase and file.", Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -745,7 +745,7 @@ fun SettingsScreen(
     }
 
     if (showKillAppDialog) {
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { showKillAppDialog = false },
             icon = {
                 Icon(
@@ -787,7 +787,7 @@ fun SettingsScreen(
     }
 
     if (showResetDialog) {
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { if (!isResetting) showResetDialog = false },
             icon = {
                 Icon(
@@ -1410,7 +1410,7 @@ fun SettingsScreen(
                                     onClick = {
                                         categoryToEdit = cat
                                     },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
@@ -1421,7 +1421,7 @@ fun SettingsScreen(
                                 }
                                 IconButton(
                                     onClick = { categoryToDelete = cat },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,

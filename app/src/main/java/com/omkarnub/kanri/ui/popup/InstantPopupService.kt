@@ -510,7 +510,7 @@ class InstantPopupService : Service() {
             windowManager?.addView(composeView, params)
             overlayOwner.start()
         } catch (e: Exception) {
-            e.printStackTrace()
+            com.omkarnub.kanri.data.crash.CrashLogger.logHandledException(applicationContext, "InstantPopupService.addView", e)
             stopSelf()
         }
     }
@@ -519,8 +519,8 @@ class InstantPopupService : Service() {
         floatingComposeView?.let { view ->
             try {
                 windowManager?.removeView(view)
-            } catch (e: Exception) {
-                e.printStackTrace()
+            } catch (_: Exception) {
+                // View may already be detached from WindowManager
             }
         }
         floatingComposeView = null

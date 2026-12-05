@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.omkarnub.kanri.ui.common.GlassLevel
+import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import com.omkarnub.kanri.ui.common.KanriGlassCard
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import androidx.compose.material.icons.Icons
@@ -282,7 +283,7 @@ fun NoSpendStreakCard(
             )
         }
         val presets = listOf(0.0, 50.0, 100.0, 200.0, 500.0)
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { showLimitDialog = false },
             title = { Text("Daily Streak Spend Cap") },
             text = {

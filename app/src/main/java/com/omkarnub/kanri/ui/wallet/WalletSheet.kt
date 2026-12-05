@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.omkarnub.kanri.ui.theme.LocalKanriGlass
 import com.omkarnub.kanri.ui.common.GlassLevel
+import com.omkarnub.kanri.ui.common.KanriGlassAlertDialog
 import com.omkarnub.kanri.ui.common.KanriGlassCard
 import com.omkarnub.kanri.ui.common.KanriGlassDialog
 import com.omkarnub.kanri.ui.common.KanriModalBottomSheet
@@ -153,7 +154,7 @@ fun WalletSheet(
                         haptics.tick()
                         onDismiss()
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -222,7 +223,7 @@ fun WalletSheet(
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = { haptics.click(); isCashRevealed = !isCashRevealed },
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isCashRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
@@ -272,7 +273,7 @@ fun WalletSheet(
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = { haptics.click(); isOnlineRevealed = !isOnlineRevealed },
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isOnlineRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
@@ -419,7 +420,7 @@ fun WalletSheet(
                                     )
                                     IconButton(
                                         onClick = { haptics.click(); isAccRevealed = !isAccRevealed },
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = if (isAccRevealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
@@ -433,7 +434,7 @@ fun WalletSheet(
                                             haptics.click()
                                             editingBankAccount = acc to accBalance
                                         },
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Tune,
@@ -688,7 +689,7 @@ fun WalletSheet(
         var bankNameInput by remember { mutableStateOf("") }
         var maskInput by remember { mutableStateOf("") }
         var openingInput by remember { mutableStateOf("") }
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { showAddBankAccountDialog = false },
             title = { Text("Add Bank Account") },
             text = {
@@ -758,7 +759,7 @@ fun WalletSheet(
         var maskInput by remember(targetAcc.id) { mutableStateOf(targetAcc.accountMask.filter { it.isDigit() }.takeLast(4)) }
         var makeDefault by remember(targetAcc.id) { mutableStateOf(targetAcc.isDefault) }
 
-        AlertDialog(
+        KanriGlassAlertDialog(
             onDismissRequest = { editingBankAccount = null },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

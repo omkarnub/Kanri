@@ -567,7 +567,7 @@ fun LendingEntryDialog(
                                                             haptics.tick()
                                                             showPeoplePopup = true
                                                         },
-                                                        modifier = Modifier.size(34.dp)
+                                                        modifier = Modifier.size(44.dp)
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.People,
@@ -582,7 +582,7 @@ fun LendingEntryDialog(
                                                         haptics.tick()
                                                         contactPickerLauncher.launch(null)
                                                     },
-                                                    modifier = Modifier.size(34.dp)
+                                                    modifier = Modifier.size(44.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Contacts,
@@ -1115,7 +1115,7 @@ fun LendingEntryDialog(
 
                                 IconButton(
                                     onClick = { showPeoplePopup = false },
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,

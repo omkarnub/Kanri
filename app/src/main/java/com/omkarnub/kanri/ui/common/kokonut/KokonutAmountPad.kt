@@ -283,7 +283,7 @@ fun KokonutAmountPad(
                 if (onClose != null) {
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,

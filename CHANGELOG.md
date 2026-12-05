@@ -5,6 +5,15 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-05
+
+### Fixed
+- **Dialog Blur & Visual Consistency (`KanriGlass.kt`, `NoSpendStreakCard.kt`, `GoalDialogs.kt`, `CrashLogsDialog.kt`, `SettingsComponents.kt`, `SettingsScreen.kt`, `SmartMerchantRulesScreen.kt`, `WalletSheet.kt`)**: Migrated all 21 remaining stock Material 3 `AlertDialog` popups to `KanriGlassAlertDialog`, added disabled-state alpha feedback to `KanriGlassButton`, and constrained dialog widths (`widthIn(max = 560.dp)`) with safe-area/keyboard insets for tablets, foldables, and landscape.
+- **Production Cleanup & Privacy (`UserProfilePreferences.kt`, `InstantPopupService.kt`, `SmsReceiver.kt`, `BirthdayHelper.kt`, `CloudBackupManager.kt`, `OnboardingScreen.kt`, `proguard-rules.pro`)**: Removed all `printStackTrace()` calls, fixed stream/connection cleanup in `UserProfilePreferences`, removed duplicate/PII-bearing release logs, and cleaned up duplicate ProGuard `-dontwarn` rules.
+- **Human-Friendly Error Handling (`BackupRestoreSheet.kt`, `ExportStatementSheet.kt`, `MonthlyRecapScreen.kt`, `ProfileScreen.kt`, `CrashLogsDialog.kt`, `SettingsScreen.kt`, `AppUpdateDialog.kt`, `PrivacyPolicyDialog.kt`)**: Replaced all 14 raw exception messages (`e.message` / `localizedMessage`) shown in Toasts and error banners with clear, consumer-friendly messages and added a fallback toast when no browser is available for the web policy link.
+- **Touch Targets, Keyboard Safety & Null Safety (`SearchScreen.kt`, `SmartMerchantRulesScreen.kt`, `TransactionDetailScreen.kt`, `MainActivity.kt`, `ExpenseVisualizer.kt`, +29 UI files)**: Raised 62 undersized `IconButton` touch targets to `44.dp` minimum, added `imePadding()` to `KanriModalBottomSheet`, `KanriGlassDialog`, `SearchScreen`, and `SmartMerchantRulesScreen`, eliminated risky `!!` assertions in UI state, removed duplicate `LocalKanriGlass` import, and hardened `MainActivity.onDestroy()` cleanup.
+- **Version Bump**: Bumped version to `1.4.1` (Build 83).
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

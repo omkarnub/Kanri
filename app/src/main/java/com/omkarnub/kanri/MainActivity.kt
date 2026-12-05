@@ -279,6 +279,8 @@ open class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         resetInteractionRunnable?.let { interactionHandler.removeCallbacks(it) }
+        resetInteractionRunnable = null
+        updateInteracting(false)
         super.onDestroy()
     }
 }

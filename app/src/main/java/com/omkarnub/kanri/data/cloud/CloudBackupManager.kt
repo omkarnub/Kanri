@@ -126,7 +126,9 @@ class CloudBackupManager(
                 goalCount = payload.savingsGoals.size
             )
 
-            Log.i(TAG, "Cloud backup completed successfully: fileId=${uploadedFile.id}, size=${encryptedBytes.size} bytes")
+            if (com.omkarnub.kanri.BuildConfig.DEBUG) {
+                Log.i(TAG, "Cloud backup completed successfully: size=${encryptedBytes.size} bytes")
+            }
             Result.success(
                 CloudBackupResult(
                     fileId = uploadedFile.id,
