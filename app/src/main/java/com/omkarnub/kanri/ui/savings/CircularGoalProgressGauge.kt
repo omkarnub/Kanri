@@ -1,4 +1,4 @@
-﻿package com.omkarnub.kanri.ui.savings
+package com.omkarnub.kanri.ui.savings
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState

@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Kanri"
 include(":app")
+include(":benchmark")

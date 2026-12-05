@@ -1,0 +1,24 @@
+# Kanri Startup Profile (DEX Layout Optimization for Cold Start)
+Lcom/omkarnub/kanri/KanriApplication;
+Lcom/omkarnub/kanri/MainActivity;
+Lcom/omkarnub/kanri/MainActivityDarkDark;
+Lcom/omkarnub/kanri/MainActivityDarkLight;
+Lcom/omkarnub/kanri/MainActivityLightDark;
+Lcom/omkarnub/kanri/MainActivityLightLight;
+Lcom/omkarnub/kanri/data/crash/CrashLogger;
+Lcom/omkarnub/kanri/data/db/KanriDatabase;
+Lcom/omkarnub/kanri/data/db/KanriDatabase$Companion;
+Lcom/omkarnub/kanri/data/db/DatabaseKeyManager;
+Lcom/omkarnub/kanri/data/security/SecurityManager;
+Lcom/omkarnub/kanri/data/security/SecurityPreferences;
+Lcom/omkarnub/kanri/ui/theme/ThemePreferences;
+Lcom/omkarnub/kanri/ui/theme/KanriThemeKt;
+Lcom/omkarnub/kanri/ui/onboarding/OnboardingPreferences;
+Lcom/omkarnub/kanri/ui/splash/KanriSplashScreenKt;
+Lcom/omkarnub/kanri/ui/navigation/MainNavigationScreenKt;
+Lcom/omkarnub/kanri/ui/navigation/KanriFloatingDockKt;
+Lcom/omkarnub/kanri/ui/home/HomeViewModel;
+Lcom/omkarnub/kanri/ui/home/HomeScreenKt;
+Lcom/omkarnub/kanri/ui/home/ExpenseVisualizerKt;
+Lcom/omkarnub/kanri/util/CurrencyUtils;
+Lcom/omkarnub/kanri/util/CurrencyPreferences;

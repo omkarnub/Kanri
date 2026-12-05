@@ -30,6 +30,10 @@ android {
         androidResources {
             localeFilters += listOf("en")
         }
+        ndk {
+            // Keep 64/32-bit ARM devices and x86_64 emulators; omit legacy 32-bit x86 (-5.4 MB APK size)
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     splits {
@@ -38,7 +42,7 @@ android {
                 .map { it.equals("true", ignoreCase = true) }
                 .getOrElse(false)
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
         }
     }
@@ -69,6 +73,7 @@ android {
         }
         release {
             isDebuggable = false
+            isProfileable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -79,6 +84,13 @@ android {
             if (releaseSigning?.storeFile?.exists() == true) {
                 signingConfig = releaseSigning
             }
+        }
+        create("benchmark") {
+            initWith(buildTypes.getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isProfileable = true
         }
     }
     compileOptions {
@@ -92,6 +104,14 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = false
+        }
+        resources {
+            excludes += listOf(
+                "DebugProbesKt.bin",
+                "META-INF/*.version",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*"
+            )
         }
     }
 }

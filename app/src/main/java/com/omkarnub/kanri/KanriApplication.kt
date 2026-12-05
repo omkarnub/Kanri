@@ -42,6 +42,11 @@ class KanriApplication : Application() {
         CrashLogger.install(this)
         applicationScope.launch {
             val steps: List<Pair<String, () -> Unit>> = listOf(
+                "WarmPreferences" to {
+                    com.omkarnub.kanri.ui.theme.ThemePreferences.getInstance(this@KanriApplication)
+                    com.omkarnub.kanri.data.security.SecurityPreferences.getInstance(this@KanriApplication)
+                    com.omkarnub.kanri.ui.onboarding.OnboardingPreferences.getInstance(this@KanriApplication)
+                },
                 "DailyReminderScheduler" to { DailyReminderScheduler.init(this@KanriApplication) },
                 "ExportScheduler" to { ExportScheduler.init(this@KanriApplication) },
                 "LendingReminderScheduler" to { LendingReminderScheduler.init(this@KanriApplication) },
@@ -51,7 +56,11 @@ class KanriApplication : Application() {
                 "NotificationListenerWatchdogWorker" to { com.omkarnub.kanri.ui.notification.NotificationListenerWatchdogWorker.schedule(this@KanriApplication) },
                 "AppUpdateChannel" to { AppUpdateManager.createNotificationChannel(this@KanriApplication) },
                 "AppUpdateWorker" to { AppUpdateWorker.schedule(this@KanriApplication) },
-                "AppShortcutManager" to { com.omkarnub.kanri.util.AppShortcutManager.publishShortcuts(this@KanriApplication) }
+                "AppShortcutManager" to { com.omkarnub.kanri.util.AppShortcutManager.publishShortcuts(this@KanriApplication) },
+                "WarmDatabase" to {
+                    // Triggers lazy SQLCipher native load & PBKDF2 key derivation concurrently off main thread.
+                    com.omkarnub.kanri.data.db.KanriDatabase.getDatabase(this@KanriApplication).openHelper.writableDatabase
+                }
             )
             for ((name, step) in steps) {
                 runCatching(step).onFailure { err ->

@@ -1,5 +1,8 @@
 # Kanri Baseline Profile (Human Readable Format)
-# Pre-compiles critical cold-start, Splash/Main, Room/SQLCipher, and Home dashboard paths.
+# Covers: App Start, Home Screen Scroll, Transaction List Scroll, Floating Dock Tab Switching,
+# Search/Filter, and Add-Expense Flow.
+
+# 1. App Start, Splash, Navigation & Theme/Security
 Lcom/omkarnub/kanri/KanriApplication;
 HSPLcom/omkarnub/kanri/KanriApplication;-><init>()V
 HSPLcom/omkarnub/kanri/KanriApplication;->onCreate()V
@@ -10,35 +13,88 @@ Lcom/omkarnub/kanri/MainActivityLightDark;
 Lcom/omkarnub/kanri/MainActivityLightLight;
 HSPLcom/omkarnub/kanri/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/omkarnub/kanri/MainActivity;->onStart()V
+HSPLcom/omkarnub/kanri/MainActivity;->onResume()V
 Lcom/omkarnub/kanri/data/crash/CrashLogger;
 HSPLcom/omkarnub/kanri/data/crash/CrashLogger;->install(Landroid/content/Context;)V
-Lcom/omkarnub/kanri/data/db/KanriDatabase;
-Lcom/omkarnub/kanri/data/db/KanriDatabase$Companion;
-Lcom/omkarnub/kanri/data/db/KanriDatabase_Impl;
-Lcom/omkarnub/kanri/data/db/DatabaseKeyManager;
-HSPLcom/omkarnub/kanri/data/db/KanriDatabase$Companion;->getDatabase(Landroid/content/Context;)Lcom/omkarnub/kanri/data/db/KanriDatabase;
-HSPLcom/omkarnub/kanri/data/db/DatabaseKeyManager;->getOrCreatePassphrase(Landroid/content/Context;)[B
 Lcom/omkarnub/kanri/data/security/SecurityManager;
 Lcom/omkarnub/kanri/data/security/SecurityPreferences;
 HSPLcom/omkarnub/kanri/data/security/SecurityManager;->init(Landroid/content/Context;)V
 Lcom/omkarnub/kanri/ui/theme/ThemePreferences;
-Lcom/omkarnub/kanri/ui/onboarding/OnboardingPreferences;
-Lcom/omkarnub/kanri/ui/home/HomeViewModel;
-Lcom/omkarnub/kanri/ui/home/HomeUiState;
-Lcom/omkarnub/kanri/ui/navigation/MainNavigationScreenKt;
-Lcom/omkarnub/kanri/ui/home/HomeScreenKt;
+Lcom/omkarnub/kanri/ui/theme/KanriThemeKt;
+Lcom/omkarnub/kanri/ui/theme/KanriGlassKt;
 Lcom/omkarnub/kanri/ui/splash/KanriSplashScreenKt;
+HSPLcom/omkarnub/kanri/ui/splash/KanriSplashScreenKt;->**(**)**
+Lcom/omkarnub/kanri/ui/onboarding/OnboardingPreferences;
 Lcom/omkarnub/kanri/util/CurrencyUtils;
 Lcom/omkarnub/kanri/util/CurrencyPreferences;
+Lcom/omkarnub/kanri/util/MoneyMath;
 
+# 2. Encrypted SQLCipher Database & DAOs
+Lcom/omkarnub/kanri/data/db/KanriDatabase;
+Lcom/omkarnub/kanri/data/db/KanriDatabase$Companion;
+Lcom/omkarnub/kanri/data/db/KanriDatabase$Companion$LazySqlCipherOpenHelperFactory;
+Lcom/omkarnub/kanri/data/db/KanriDatabase$Companion$LazySqlCipherOpenHelper;
+Lcom/omkarnub/kanri/data/db/KanriDatabase_Impl;
+Lcom/omkarnub/kanri/data/db/DatabaseKeyManager;
+HSPLcom/omkarnub/kanri/data/db/KanriDatabase$Companion;->getDatabase(Landroid/content/Context;)Lcom/omkarnub/kanri/data/db/KanriDatabase;
+HSPLcom/omkarnub/kanri/data/db/DatabaseKeyManager;->getOrCreatePassphrase(Landroid/content/Context;)[B
+Lcom/omkarnub/kanri/data/db/TransactionDao_Impl;
+Lcom/omkarnub/kanri/data/db/CategoryDao_Impl;
+Lcom/omkarnub/kanri/data/db/BudgetDao_Impl;
+Lcom/omkarnub/kanri/data/db/WalletDao_Impl;
+Lcom/omkarnub/kanri/data/db/BankAccountDao_Impl;
+
+# 3. Home Screen & Liquid Gauge Scroll
+Lcom/omkarnub/kanri/ui/home/HomeViewModel;
+Lcom/omkarnub/kanri/ui/home/HomeUiState;
+Lcom/omkarnub/kanri/ui/home/HomeScreenKt;
+HSPLcom/omkarnub/kanri/ui/home/HomeScreenKt;->**(**)**
+Lcom/omkarnub/kanri/ui/home/ExpenseVisualizerKt;
+HSPLcom/omkarnub/kanri/ui/home/ExpenseVisualizerKt;->**(**)**
+Lcom/omkarnub/kanri/ui/home/TransactionListItemKt;
+HSPLcom/omkarnub/kanri/ui/home/TransactionListItemKt;->**(**)**
+Lcom/omkarnub/kanri/data/budget/BudgetCalculator;
+Lcom/omkarnub/kanri/data/wallet/WalletBalanceCalculator;
+Lcom/omkarnub/kanri/data/analytics/StreakCalculator;
+Lcom/omkarnub/kanri/data/analytics/DeltaCalculator;
+
+# 4. Floating Dock & Tab Switching (Home / Insights / Lending / Goals / Month / Profile)
+Lcom/omkarnub/kanri/ui/navigation/KanriTab;
+Lcom/omkarnub/kanri/ui/navigation/MainNavigationScreenKt;
+HSPLcom/omkarnub/kanri/ui/navigation/MainNavigationScreenKt;->**(**)**
+Lcom/omkarnub/kanri/ui/navigation/KanriFloatingDockKt;
+HSPLcom/omkarnub/kanri/ui/navigation/KanriFloatingDockKt;->**(**)**
+Lcom/omkarnub/kanri/ui/navigation/KanriDockIconsKt;
+Lcom/omkarnub/kanri/ui/insights/InsightsViewModel;
+Lcom/omkarnub/kanri/ui/insights/InsightsScreenKt;
+HSPLcom/omkarnub/kanri/ui/insights/InsightsScreenKt;->**(**)**
+Lcom/omkarnub/kanri/ui/lending/LendingViewModel;
+Lcom/omkarnub/kanri/ui/lending/LendingHubViewModel;
+Lcom/omkarnub/kanri/ui/lending/LendingScreenKt;
+HSPLcom/omkarnub/kanri/ui/lending/LendingScreenKt;->**(**)**
+Lcom/omkarnub/kanri/ui/goals/GoalsViewModel;
+Lcom/omkarnub/kanri/ui/savings/GoalsScreenKt;
+Lcom/omkarnub/kanri/ui/month/MonthViewModel;
+Lcom/omkarnub/kanri/ui/month/MonthViewScreenKt;
+HSPLcom/omkarnub/kanri/ui/month/MonthViewScreenKt;->**(**)**
+Lcom/omkarnub/kanri/ui/profile/ProfileScreenKt;
+
+# 5. Search & Filter Flow + Transaction List Scroll
+Lcom/omkarnub/kanri/ui/search/SearchViewModel;
+Lcom/omkarnub/kanri/ui/search/SearchFilterState;
+Lcom/omkarnub/kanri/ui/search/SearchScreenKt;
+HSPLcom/omkarnub/kanri/ui/search/SearchScreenKt;->**(**)**
+Lcom/omkarnub/kanri/ui/search/SearchFilterSheetKt;
+Lcom/omkarnub/kanri/ui/home/TransactionDetailScreenKt;
+
+# 6. Add-Expense Flow & Background Parsing
+Lcom/omkarnub/kanri/ui/navigation/AddExpenseIncomePopupKt;
+HSPLcom/omkarnub/kanri/ui/navigation/AddExpenseIncomePopupKt;->**(**)**
+Lcom/omkarnub/kanri/ui/home/AddTransactionDialogKt;
+HSPLcom/omkarnub/kanri/ui/home/AddTransactionDialogKt;->**(**)**
+Lcom/omkarnub/kanri/ui/common/kokonut/KokonutAmountPadKt;
+HSPLcom/omkarnub/kanri/ui/common/kokonut/KokonutAmountPadKt;->**(**)**
 Lcom/omkarnub/kanri/data/parser/SmsParser;
 HSPLcom/omkarnub/kanri/data/parser/SmsParser;->parse(Ljava/lang/String;Ljava/lang/String;J)Lcom/omkarnub/kanri/data/parser/ParsedTransaction;
 Lcom/omkarnub/kanri/data/parser/BankSmsPatterns;
-Lcom/omkarnub/kanri/util/MoneyMath;
-Lcom/omkarnub/kanri/data/budget/BudgetCalculator;
-Lcom/omkarnub/kanri/data/budget/BudgetAlertManager;
-Lcom/omkarnub/kanri/data/wallet/WalletBalanceCalculator;
-Lcom/omkarnub/kanri/ui/search/SearchViewModel;
-Lcom/omkarnub/kanri/ui/search/SearchScreenKt;
-Lcom/omkarnub/kanri/ui/month/MonthViewModel;
-Lcom/omkarnub/kanri/ui/insights/InsightsViewModel;
+Lcom/omkarnub/kanri/data/parser/NotificationDeduplicationHelper;
