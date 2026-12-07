@@ -99,6 +99,12 @@ class PaymentAppPreferences(context: Context) {
         _rulesFlow.value = loadAllRules()
     }
 
+    /** Clears all per-app enable/routing overrides and restores default rules in memory. */
+    fun reset() {
+        prefs.edit().clear().apply()
+        _rulesFlow.value = loadAllRules()
+    }
+
     private fun loadAllRules(): List<PaymentAppRule> {
         return SUPPORTED_APPS.map { app ->
             PaymentAppRule(

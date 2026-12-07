@@ -5,6 +5,13 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] - 2026-12-08
+
+### Fixed
+- **Complete Factory Reset Cleanup (`FactoryResetManager.kt`, `PaymentAppPreferences.kt`)**:
+  - Updated `FactoryResetManager.executeFactoryReset` to also wipe `bank_accounts` (`bankAccountDao().deleteAll()`), reset `PopupCustomizerPreferences`, reset `CustomFontManager`, clear `PaymentAppPreferences` (with a new `reset()` helper refreshing its in-memory `rulesFlow`), and delete the internal `filesDir/fonts` directory.
+- **Version Bump**: Bumped version to `1.7.1` (Build 89).
+
 ## [1.7.0] - 2026-12-08
 
 ### Added

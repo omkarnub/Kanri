@@ -28,6 +28,7 @@ object FactoryResetManager {
                 db.savingsGoalDao().deleteAllContributions()
                 db.savingsGoalDao().deleteAll()
                 db.walletDao().deleteAll()
+                db.bankAccountDao().deleteAll()
                 db.categoryDao().deleteAllMappings()
                 db.categoryDao().deleteAllCategories()
                 db.categoryDao().insertCategories(KanriDatabase.DEFAULT_CATEGORIES)
@@ -43,6 +44,9 @@ object FactoryResetManager {
             ThemePreferences.getInstance(context).reset()
             com.omkarnub.kanri.data.profile.UserProfilePreferences.getInstance(context).reset()
             com.omkarnub.kanri.data.wallet.WalletPreferences.getInstance(context).reset()
+            com.omkarnub.kanri.ui.popup.PopupCustomizerPreferences.getInstance(context).resetToDefaults()
+            com.omkarnub.kanri.ui.theme.CustomFontManager.getInstance(context).resetToDefault()
+            com.omkarnub.kanri.data.notification.PaymentAppPreferences.getInstance(context).reset()
 
             // 5. Delete all local crash logs
             CrashLogger.clearAllLogs(context)
@@ -70,6 +74,7 @@ object FactoryResetManager {
                     java.io.File(externalDir, "Kanri").deleteRecursively()
                 }
                 java.io.File(context.cacheDir, "exports").deleteRecursively()
+                java.io.File(context.filesDir, "fonts").deleteRecursively()
             } catch (e: Exception) {
                 // Ignore file cleanup errors
             }

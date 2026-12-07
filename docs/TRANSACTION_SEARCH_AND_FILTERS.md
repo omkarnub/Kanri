@@ -1,6 +1,6 @@
 # Transaction Details, Search & Filters Documentation
 
-Current Version: **1.7.0** (Build 88)
+Current Version: **1.7.1** (Build 89)
 
 ## 1. Overview
 This document covers the UI/UX architecture, data flow, and styling implementations for:
