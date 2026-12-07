@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
@@ -82,6 +83,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.coroutines.cancellation.CancellationException
@@ -137,6 +139,7 @@ private enum class SettingsSubScreen(val depth: Int) {
     THEMES(1),
     MERCHANT_RULES(1),
     WIDGETS(1),
+    POPUP_CUSTOMIZER(1),
     GLASS_CUSTOMIZER(2)
 }
 
@@ -198,6 +201,22 @@ fun SettingsScreen(
     var showGlassCustomizerScreen by rememberSaveable { mutableStateOf(false) }
     var showMerchantRulesScreen by rememberSaveable { mutableStateOf(false) }
     var showWidgetsScreen by rememberSaveable { mutableStateOf(false) }
+    var showPopupCustomizerScreen by rememberSaveable { mutableStateOf(false) }
+    val customFontManager = remember { com.omkarnub.kanri.ui.theme.CustomFontManager.getInstance(context) }
+    val customFontState by customFontManager.fontStateFlow.collectAsStateWithLifecycle()
+    val customFontLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            customFontManager.importFontFromUri(uri)
+                .onSuccess { name ->
+                    Toast.makeText(context, "App font updated: $name", Toast.LENGTH_SHORT).show()
+                }
+                .onFailure { err ->
+                    Toast.makeText(context, err.message ?: "Invalid font file", Toast.LENGTH_SHORT).show()
+                }
+        }
+    }
 
     var showCurrencyDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetCycleDialog by rememberSaveable { mutableStateOf(false) }
@@ -277,6 +296,7 @@ fun SettingsScreen(
         showThemeSettingsScreen -> SettingsSubScreen.THEMES
         showMerchantRulesScreen -> SettingsSubScreen.MERCHANT_RULES
         showWidgetsScreen -> SettingsSubScreen.WIDGETS
+        showPopupCustomizerScreen -> SettingsSubScreen.POPUP_CUSTOMIZER
         else -> SettingsSubScreen.ROOT
     }
 
@@ -910,6 +930,12 @@ fun SettingsScreen(
                     modifier = modifier
                 )
             }
+            SettingsSubScreen.POPUP_CUSTOMIZER -> {
+                PopupCustomizerScreen(
+                    onBack = { showPopupCustomizerScreen = false },
+                    modifier = modifier
+                )
+            }
             SettingsSubScreen.MERCHANT_RULES -> {
                 SmartMerchantRulesScreen(
                     onBack = { showMerchantRulesScreen = false },
@@ -981,6 +1007,48 @@ fun SettingsScreen(
                         onClick = {
                             haptics.click()
                             showThemeSettingsScreen = true
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "Popup Customization",
+                        subtitle = "Layout, frost, pill shapes & font",
+                        icon = Icons.Default.Tune,
+                        onClick = {
+                            haptics.click()
+                            showPopupCustomizerScreen = true
+                        }
+                    )
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title = "App Font (.ttf / .otf)",
+                        subtitle = customFontState.displayName,
+                        icon = Icons.Default.TextFields,
+                        trailing = if (customFontState.isCustomActive) {
+                            {
+                                Text(
+                                    text = "Reset",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            haptics.click()
+                                            customFontManager.resetToDefault()
+                                            Toast.makeText(context, "Reverted to Google Sans Flex", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        } else null,
+                        onClick = {
+                            haptics.click()
+                            customFontLauncher.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/x-font-opentype", "*/*"))
                         }
                     )
 

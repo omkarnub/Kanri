@@ -54,7 +54,19 @@ class PaymentAppPreferences(context: Context) {
             SupportedPaymentApp("in.amazon.mShop.android.shopping", "Amazon Pay", "Amazon Pay"),
             SupportedPaymentApp("com.fampay.in", "FamPay", "FamPay"),
             SupportedPaymentApp("in.org.npci.upiapp", "BHIM UPI", "BHIM UPI"),
-            SupportedPaymentApp("com.dreamplug.androidapp", "CRED", "CRED")
+            SupportedPaymentApp("com.dreamplug.androidapp", "CRED", "CRED"),
+            SupportedPaymentApp("com.naviapp", "Navi", "Navi"),
+            SupportedPaymentApp("money.super.payments", "super.money", "super.money"),
+            SupportedPaymentApp("com.mobikwik_new", "MobiKwik", "MobiKwik"),
+            SupportedPaymentApp("indwin.c3.shareapp", "Slice", "Slice"),
+            SupportedPaymentApp("money.jupiter", "Jupiter", "Jupiter"),
+            SupportedPaymentApp("co.epifi.gro", "Fi Money", "Fi Money"),
+            SupportedPaymentApp("com.bharatpe.app", "BharatPe", "BharatPe"),
+            SupportedPaymentApp("com.freecharge.android", "Freecharge", "Freecharge"),
+            SupportedPaymentApp("com.enstage.wibmo.hdfc", "PayZapp", "PayZapp"),
+            SupportedPaymentApp("com.popclub.android", "POP UPI", "POP UPI"),
+            SupportedPaymentApp("in.gokiwi.kiwitpap", "Kiwi", "Kiwi"),
+            SupportedPaymentApp("com.samsung.android.spay", "Samsung Wallet", "Samsung Wallet")
         )
 
         @Volatile

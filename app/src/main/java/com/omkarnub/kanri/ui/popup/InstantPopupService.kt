@@ -94,7 +94,7 @@ class InstantPopupService : Service() {
 
         fun triggerTestPopup(context: Context, isDebit: Boolean = true) {
             val intent = Intent(context, InstantPopupService::class.java).apply {
-                putExtra(EXTRA_TRANSACTION_ID, 9999L)
+                putExtra(EXTRA_TRANSACTION_ID, -1L)
                 putExtra(EXTRA_AMOUNT, if (isDebit) 380.00 else 1250.00)
                 putExtra(EXTRA_IS_DEBIT, isDebit)
                 putExtra(EXTRA_COUNTERPARTY, if (isDebit) "Swiggy" else "Rahul Sharma")
@@ -210,13 +210,15 @@ class InstantPopupService : Service() {
         ).apply {
             gravity = Gravity.CENTER
             flags = flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
-            dimAmount = 0.20f
+            val popupFrost = PopupCustomizerPreferences.getInstance(this@InstantPopupService).current.frostIntensity
+            dimAmount = (0.30f - popupFrost * 0.14f).coerceIn(0.14f, 0.34f)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 com.omkarnub.kanri.ui.theme.GlassCapabilities.isCrossWindowBlurSupported(this@InstantPopupService)
             ) {
                 flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                 val density = resources.displayMetrics.density
-                blurBehindRadius = (56 * density).toInt().coerceIn(48, 160)
+                val baseDp = 24f + (popupFrost * 44f)
+                blurBehindRadius = (baseDp * density).toInt().coerceIn(24, 180)
             }
         }
 

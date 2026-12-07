@@ -47,7 +47,24 @@ fun PaymentAppRoutingSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val appPrefs = remember { PaymentAppPreferences.getInstance(context) }
-    val rules by appPrefs.rulesFlow.collectAsStateWithLifecycle()
+    val allRules by appPrefs.rulesFlow.collectAsStateWithLifecycle()
+    val installedPackageNames = remember(context) {
+        val pm = context.packageManager
+        PaymentAppPreferences.SUPPORTED_APPS
+            .map { it.packageName }
+            .filter { pkg ->
+                try {
+                    pm.getPackageInfo(pkg, 0)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            .toSet()
+    }
+    val rules = remember(allRules, installedPackageNames) {
+        allRules.filter { it.app.packageName in installedPackageNames }
+    }
     val db = remember { KanriDatabase.getDatabase(context) }
     val confirmedAccounts by remember { db.bankAccountDao().observeConfirmedAccounts() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val goals by remember { db.savingsGoalDao().getActiveGoals() }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -85,6 +102,20 @@ fun PaymentAppRoutingSheet(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
+            if (rules.isEmpty()) {
+                KanriGlassCard(
+                    level = GlassLevel.Flat,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No supported UPI or payment apps are currently installed on this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -159,6 +190,7 @@ fun PaymentAppRoutingSheet(
                         }
                     }
                 }
+            }
             }
         }
     }

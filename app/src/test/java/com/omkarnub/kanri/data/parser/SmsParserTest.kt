@@ -644,4 +644,26 @@ class SmsParserTest {
 
         assertEquals("••4567", SmsParser.extractBankAccountOnly("Rs 200 debited from A/c ••4567"))
     }
+
+    @Test
+    fun testExpandedV2BanksAndCardsParsing_count98() {
+        org.junit.Assert.assertEquals(98, BankSmsPatterns.ALL_PATTERNS.size)
+
+        val samples = listOf(
+            Triple("IPPB", "Rs. 250.00 debited from A/c XX1010 on 08-12-26 to Swiggy via UPI Ref 100001", "India Post Payments Bank"),
+            Triple("AMEX", "Spent Rs. 1,450.00 on American Express Card XX3001 at Amazon on 08-12-26", "American Express"),
+            Triple("BOBCRD", "Rs. 899.00 spent on BOBCARD XX7711 at Zomato on 08-12-26 Avl Bal Rs. 24,000", "BOBCARD"),
+            Triple("JKBANK", "Your A/c XX2233 debited by Rs. 320.00 on 08-12-26 at Blinkit via UPI -J&K Bank", "Jammu & Kashmir Bank"),
+            Triple("JSFB", "Rs. 500.00 debited from A/c XX5566 on 08-12-26 via UPI Ref 100002 -Jana Small Finance Bank", "Jana Small Finance Bank"),
+            Triple("FINOPB", "Rs. 180.00 debited from A/c XX6677 to Chai Point via UPI Ref 100003 -Fino Payments Bank", "Fino Payments Bank"),
+            Triple("SUPMON", "Paid Rs. 120.00 to Metro via super.money UPI from A/c XX8811 Ref 100004", "super.money"),
+            Triple("NAVIUP", "Rs. 95.00 debited from A/c XX9922 on 08-12-26 to Zepto via Navi UPI Ref 100005", "Navi")
+        )
+
+        for ((sender, body, expectedBank) in samples) {
+            val parsed = SmsParser.parse(body, sender = sender)
+            assertNotNull("Expected parse match for sender $sender", parsed)
+            assertEquals("Wrong bank for sender $sender", expectedBank, parsed!!.bank)
+        }
+    }
 }

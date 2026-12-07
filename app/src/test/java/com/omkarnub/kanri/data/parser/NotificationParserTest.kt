@@ -294,4 +294,27 @@ class NotificationParserTest {
     fun testDeduplicationWindow_isFiveMinutes() {
         assertEquals(300000L, NotificationDeduplicationHelper.DEDUPE_WINDOW_MS)
     }
+
+    @Test
+    fun testExpandedPaymentApps_19SupportedPackagesAndDisplayNames() {
+        assertEquals(19, com.omkarnub.kanri.data.notification.PaymentAppPreferences.SUPPORTED_APPS.size)
+        val expectedDisplayNames = mapOf(
+            NotificationParser.PKG_SUPERMONEY to "super.money",
+            NotificationParser.PKG_MOBIKWIK to "MobiKwik",
+            NotificationParser.PKG_SLICE to "Slice",
+            NotificationParser.PKG_JUPITER to "Jupiter",
+            NotificationParser.PKG_FIBE to "Fi Money",
+            NotificationParser.PKG_BHARATPE to "BharatPe",
+            NotificationParser.PKG_FREECHARGE to "Freecharge",
+            NotificationParser.PKG_PAYZAPP to "PayZapp",
+            NotificationParser.PKG_POP to "POP UPI",
+            NotificationParser.PKG_KIWI to "Kiwi",
+            NotificationParser.PKG_SAMSUNG_PAY to "Samsung Wallet"
+        )
+        for ((pkg, expectedName) in expectedDisplayNames) {
+            assertTrue("Expected package $pkg to be supported", NotificationParser.isPackageSupported(pkg))
+            assertTrue("Expected package $pkg to support receive", NotificationParser.isReceiveAppSupported(pkg))
+            assertEquals(expectedName, NotificationParser.getAppNameForPackage(pkg))
+        }
+    }
 }

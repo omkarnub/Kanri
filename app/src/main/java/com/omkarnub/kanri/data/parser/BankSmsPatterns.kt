@@ -393,6 +393,240 @@ object BankSmsPatterns {
             bankName = "BHIM UPI",
             senderPrefixes = listOf("BHIM", "NPCI"),
             bodyKeywords = listOf("BHIM UPI", "NPCI")
+        ),
+        BankSmsPattern(
+            bankCode = "IPPB",
+            bankName = "India Post Payments Bank",
+            senderPrefixes = listOf("IPPB", "IPPBNK", "INDPST", "DOPBNK"),
+            bodyKeywords = listOf("INDIA POST PAYMENTS BANK", "IPPB")
+        ),
+        BankSmsPattern(
+            bankCode = "AMEX",
+            bankName = "American Express",
+            senderPrefixes = listOf("AMEX", "AMEXIN", "AXBANK"),
+            bodyKeywords = listOf("AMERICAN EXPRESS", "AMEX")
+        ),
+        BankSmsPattern(
+            bankCode = "BOBCRD",
+            bankName = "BOBCARD",
+            senderPrefixes = listOf("BOBCRD", "BFSLCC"),
+            bodyKeywords = listOf("BOBCARD", "BOB CREDIT CARD")
+        ),
+        BankSmsPattern(
+            bankCode = "JKBANK",
+            bankName = "Jammu & Kashmir Bank",
+            senderPrefixes = listOf("JKBANK", "JKBSMS", "JKB"),
+            bodyKeywords = listOf("J&K BANK", "JAMMU AND KASHMIR BANK", "JKBANK")
+        ),
+        BankSmsPattern(
+            bankCode = "TMB",
+            bankName = "Tamilnad Mercantile Bank",
+            senderPrefixes = listOf("TMBANK", "TMBSMS", "TMB"),
+            bodyKeywords = listOf("TAMILNAD MERCANTILE", "TMB BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "DCB",
+            bankName = "DCB Bank",
+            senderPrefixes = listOf("DCBBK", "DCBSMS", "DCBBNK"),
+            bodyKeywords = listOf("DCB BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "CSB",
+            bankName = "CSB Bank",
+            senderPrefixes = listOf("CSBBNK", "CSBSMS", "CSB"),
+            bodyKeywords = listOf("CSB BANK", "CATHOLIC SYRIAN BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "DLB",
+            bankName = "Dhanlaxmi Bank",
+            senderPrefixes = listOf("DLBANK", "DHANBK", "DLB"),
+            bodyKeywords = listOf("DHANLAXMI BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "NAINITAL",
+            bankName = "Nainital Bank",
+            senderPrefixes = listOf("NTBBNK", "NAINIT"),
+            bodyKeywords = listOf("NAINITAL BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "JANA",
+            bankName = "Jana Small Finance Bank",
+            senderPrefixes = listOf("JANABK", "JANASB", "JSFB"),
+            bodyKeywords = listOf("JANA SMALL FINANCE", "JANA BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "ESAF",
+            bankName = "ESAF Small Finance Bank",
+            senderPrefixes = listOf("ESAFBK", "ESAFSF", "ESAF"),
+            bodyKeywords = listOf("ESAF SMALL FINANCE", "ESAF BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "CAPITAL",
+            bankName = "Capital Small Finance Bank",
+            senderPrefixes = listOf("CAPSFB", "CAPBNK"),
+            bodyKeywords = listOf("CAPITAL SMALL FINANCE")
+        ),
+        BankSmsPattern(
+            bankCode = "NESFB",
+            bankName = "North East Small Finance Bank",
+            senderPrefixes = listOf("NESFBK", "NESFB"),
+            bodyKeywords = listOf("NORTH EAST SMALL FINANCE")
+        ),
+        BankSmsPattern(
+            bankCode = "SHIVALIK",
+            bankName = "Shivalik Small Finance Bank",
+            senderPrefixes = listOf("SHIVBK", "SHIVSF"),
+            bodyKeywords = listOf("SHIVALIK SMALL FINANCE", "SHIVALIK BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "UNITY",
+            bankName = "Unity Small Finance Bank",
+            senderPrefixes = listOf("UNITYB", "USFB"),
+            bodyKeywords = listOf("UNITY SMALL FINANCE", "UNITY BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "FINO",
+            bankName = "Fino Payments Bank",
+            senderPrefixes = listOf("FINOPB", "FINOBK", "FINO"),
+            bodyKeywords = listOf("FINO PAYMENTS BANK", "FINO BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "NSDL",
+            bankName = "NSDL Payments Bank",
+            senderPrefixes = listOf("NSDLPB", "NSDLBK"),
+            bodyKeywords = listOf("NSDL PAYMENTS BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "APMAHESH",
+            bankName = "AP Mahesh Co-op Bank",
+            senderPrefixes = listOf("APMCBL", "MAHESH"),
+            bodyKeywords = listOf("AP MAHESH", "MAHESH BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "ABHYUDAYA",
+            bankName = "Abhyudaya Co-op Bank",
+            senderPrefixes = listOf("ABHYUD", "ACBLBK"),
+            bodyKeywords = listOf("ABHYUDAYA")
+        ),
+        BankSmsPattern(
+            bankCode = "BHARATCOOP",
+            bankName = "Bharat Co-op Bank",
+            senderPrefixes = listOf("BCBLBK", "BHARAT"),
+            bodyKeywords = listOf("BHARAT CO-OPERATIVE", "BHARAT CO-OP")
+        ),
+        BankSmsPattern(
+            bankCode = "JANATA",
+            bankName = "Janata Sahakari Bank",
+            senderPrefixes = listOf("JSBPUN", "JANATA"),
+            bodyKeywords = listOf("JANATA SAHAKARI")
+        ),
+        BankSmsPattern(
+            bankCode = "KALUPUR",
+            bankName = "Kalupur Commercial Bank",
+            senderPrefixes = listOf("KCCB", "KALUPR"),
+            bodyKeywords = listOf("KALUPUR BANK", "KALUPUR COMMERCIAL")
+        ),
+        BankSmsPattern(
+            bankCode = "MEHSANA",
+            bankName = "Mehsana Urban Co-op Bank",
+            senderPrefixes = listOf("MUCBNK", "MEHSAN"),
+            bodyKeywords = listOf("MEHSANA URBAN")
+        ),
+        BankSmsPattern(
+            bankCode = "NKGSB",
+            bankName = "NKGSB Co-op Bank",
+            senderPrefixes = listOf("NKGSB", "NKGSBK"),
+            bodyKeywords = listOf("NKGSB")
+        ),
+        BankSmsPattern(
+            bankCode = "APGB",
+            bankName = "Andhra Pragathi Grameena Bank",
+            senderPrefixes = listOf("APGBNK", "APGB"),
+            bodyKeywords = listOf("ANDHRA PRAGATHI GRAMEENA", "APGB")
+        ),
+        BankSmsPattern(
+            bankCode = "BUPB",
+            bankName = "Baroda UP Bank",
+            senderPrefixes = listOf("BUPBNK", "BUPB"),
+            bodyKeywords = listOf("BARODA UP BANK", "BUPB")
+        ),
+        BankSmsPattern(
+            bankCode = "BRKGB",
+            bankName = "Baroda Rajasthan Kshetriya Gramin Bank",
+            senderPrefixes = listOf("BRKGB", "BRKGBK"),
+            bodyKeywords = listOf("BARODA RAJASTHAN KSHETRIYA", "BRKGB")
+        ),
+        BankSmsPattern(
+            bankCode = "KGB",
+            bankName = "Kerala Gramin Bank",
+            senderPrefixes = listOf("KGBANK", "KLGB"),
+            bodyKeywords = listOf("KERALA GRAMIN BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "KAGB",
+            bankName = "Karnataka Gramin Bank",
+            senderPrefixes = listOf("KAGBNK", "KRGB"),
+            bodyKeywords = listOf("KARNATAKA GRAMIN BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "MGB",
+            bankName = "Maharashtra Gramin Bank",
+            senderPrefixes = listOf("MGBBNK", "MAHGB"),
+            bodyKeywords = listOf("MAHARASHTRA GRAMIN BANK")
+        ),
+        BankSmsPattern(
+            bankCode = "SHGB",
+            bankName = "Sarva Haryana Gramin Bank",
+            senderPrefixes = listOf("SHGBNK", "SHGB"),
+            bodyKeywords = listOf("SARVA HARYANA GRAMIN")
+        ),
+        BankSmsPattern(
+            bankCode = "BAJAJ",
+            bankName = "Bajaj Finserv",
+            senderPrefixes = listOf("BAJAJF", "BFLCRD", "BAJAJ"),
+            bodyKeywords = listOf("BAJAJ FINSERV", "BAJAJ PAY")
+        ),
+        BankSmsPattern(
+            bankCode = "TATANEU",
+            bankName = "Tata Neu",
+            senderPrefixes = listOf("TATANE", "NEUCAR"),
+            bodyKeywords = listOf("TATA NEU", "NEUCARD")
+        ),
+        BankSmsPattern(
+            bankCode = "KIWI",
+            bankName = "Kiwi",
+            senderPrefixes = listOf("GOKIWI", "KIWIUP"),
+            bodyKeywords = listOf("KIWI UPI", "GOKIWI")
+        ),
+        BankSmsPattern(
+            bankCode = "SCAPIA",
+            bankName = "Scapia",
+            senderPrefixes = listOf("SCAPIA"),
+            bodyKeywords = listOf("SCAPIA")
+        ),
+        BankSmsPattern(
+            bankCode = "SUPERMONEY",
+            bankName = "super.money",
+            senderPrefixes = listOf("SUPMON", "SPRMNY"),
+            bodyKeywords = listOf("SUPER.MONEY", "SUPERMONEY")
+        ),
+        BankSmsPattern(
+            bankCode = "NAVI",
+            bankName = "Navi",
+            senderPrefixes = listOf("NAVIUP", "NAVIFN", "NAVI"),
+            bodyKeywords = listOf("NAVI UPI", "NAVI FINSERV")
+        ),
+        BankSmsPattern(
+            bankCode = "FREECHARGE",
+            bankName = "Freecharge",
+            senderPrefixes = listOf("FRCHRG", "FCHRGE"),
+            bodyKeywords = listOf("FREECHARGE")
+        ),
+        BankSmsPattern(
+            bankCode = "BHARATPE",
+            bankName = "BharatPe",
+            senderPrefixes = listOf("BHRTPE", "BHARATPE"),
+            bodyKeywords = listOf("BHARATPE")
         )
     )
 

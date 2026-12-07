@@ -17,6 +17,15 @@ object NotificationParser {
     const val PKG_NAVI = "com.naviapp"
     const val PKG_JUPITER = "money.jupiter"
     const val PKG_FIBE = "co.epifi.gro"
+    const val PKG_SUPERMONEY = "money.super.payments"
+    const val PKG_MOBIKWIK = "com.mobikwik_new"
+    const val PKG_SLICE = "indwin.c3.shareapp"
+    const val PKG_BHARATPE = "com.bharatpe.app"
+    const val PKG_FREECHARGE = "com.freecharge.android"
+    const val PKG_PAYZAPP = "com.enstage.wibmo.hdfc"
+    const val PKG_POP = "com.popclub.android"
+    const val PKG_KIWI = "in.gokiwi.kiwitpap"
+    const val PKG_SAMSUNG_PAY = "com.samsung.android.spay"
 
     // SMS Apps (Used to capture bank SMS notifications directly via NotificationListener)
     const val PKG_GOOGLE_MESSAGES = "com.google.android.apps.messaging"
@@ -52,7 +61,20 @@ object NotificationParser {
         PKG_PAYTM,
         PKG_FAMPAY,
         PKG_PHONEPE,
-        PKG_BHIM
+        PKG_BHIM,
+        PKG_CRED,
+        PKG_NAVI,
+        PKG_SUPERMONEY,
+        PKG_MOBIKWIK,
+        PKG_SLICE,
+        PKG_JUPITER,
+        PKG_FIBE,
+        PKG_BHARATPE,
+        PKG_FREECHARGE,
+        PKG_PAYZAPP,
+        PKG_POP,
+        PKG_KIWI,
+        PKG_SAMSUNG_PAY
     )
 
     fun isReceiveAppSupported(packageName: String): Boolean = SUPPORTED_RECEIVE_PACKAGES.contains(packageName)
@@ -80,6 +102,15 @@ object NotificationParser {
         PKG_NAVI,
         PKG_JUPITER,
         PKG_FIBE,
+        PKG_SUPERMONEY,
+        PKG_MOBIKWIK,
+        PKG_SLICE,
+        PKG_BHARATPE,
+        PKG_FREECHARGE,
+        PKG_PAYZAPP,
+        PKG_POP,
+        PKG_KIWI,
+        PKG_SAMSUNG_PAY,
         PKG_HDFC,
         PKG_ICICI,
         PKG_SBI_YONO,
@@ -110,6 +141,15 @@ object NotificationParser {
             PKG_NAVI -> "Navi"
             PKG_JUPITER -> "Jupiter"
             PKG_FIBE -> "Fi Money"
+            PKG_SUPERMONEY -> "super.money"
+            PKG_MOBIKWIK -> "MobiKwik"
+            PKG_SLICE -> "Slice"
+            PKG_BHARATPE -> "BharatPe"
+            PKG_FREECHARGE -> "Freecharge"
+            PKG_PAYZAPP -> "PayZapp"
+            PKG_POP -> "POP UPI"
+            PKG_KIWI -> "Kiwi"
+            PKG_SAMSUNG_PAY -> "Samsung Wallet"
             PKG_HDFC -> "HDFC Bank"
             PKG_ICICI -> "ICICI Bank"
             PKG_SBI_YONO, PKG_SBI_LITE -> "State Bank of India"

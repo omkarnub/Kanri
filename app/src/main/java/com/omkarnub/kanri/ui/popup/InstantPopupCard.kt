@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -84,7 +85,6 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import com.omkarnub.kanri.data.db.BankAccountEntity
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.ui.common.BankLogoIcon
@@ -134,7 +134,8 @@ fun InstantPopupCard(
     currentBalance: Double? = null,
     bankAccounts: List<BankAccountEntity> = emptyList(),
     initialAccountId: Long? = null,
-    initialWallet: String = "ONLINE"
+    initialWallet: String = "ONLINE",
+    customizationOverride: PopupCustomization? = null
 ) {
     ThemedInstantPopupCardContent(
         amount = amount,
@@ -149,6 +150,7 @@ fun InstantPopupCard(
         bankAccounts = bankAccounts,
         initialAccountId = initialAccountId,
         initialWallet = initialWallet,
+        customizationOverride = customizationOverride,
         onDone = onDone,
         onSplitBill = onSplitBill,
         onDismiss = onDismiss,
@@ -170,6 +172,7 @@ private fun ThemedInstantPopupCardContent(
     bankAccounts: List<BankAccountEntity>,
     initialAccountId: Long?,
     initialWallet: String,
+    customizationOverride: PopupCustomization?,
     onDone: suspend (categoryId: Long?, note: String, selectedWallet: String, selectedAccountId: Long?) -> Unit,
     onSplitBill: () -> Unit,
     onDismiss: () -> Unit,
@@ -202,6 +205,37 @@ private fun ThemedInstantPopupCardContent(
 
     val themePrefs = remember { ThemePreferences.getInstance(context) }
     val currentThemeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle()
+    val popupPrefs = remember { PopupCustomizerPreferences.getInstance(context) }
+    val storedCustomization by popupPrefs.customizationFlow.collectAsStateWithLifecycle()
+    val customization = customizationOverride ?: storedCustomization
+    val customFontState by remember { com.omkarnub.kanri.ui.theme.CustomFontManager.getInstance(context) }.fontStateFlow.collectAsStateWithLifecycle()
+    val appFontFamily = com.omkarnub.kanri.ui.theme.LocalKanriFontFamily.current
+    val popupFontFamily = remember(customization.fontChoice, customFontState.fontFamily, appFontFamily) {
+        when (customization.fontChoice) {
+            PopupFontChoice.APP_DEFAULT -> appFontFamily
+            PopupFontChoice.GOOGLE_SANS -> GoogleSansFlex
+            PopupFontChoice.SERIF -> FontFamily.Serif
+            PopupFontChoice.MONOSPACE -> FontFamily.Monospace
+            PopupFontChoice.CUSTOM_FONT -> customFontState.fontFamily ?: appFontFamily
+        }
+    }
+    val pillShape = customization.pillShape.toShape()
+    val frost = customization.frostIntensity.coerceIn(0f, 1f)
+    val contentHorizontalPadding = when (customization.layoutStyle) {
+        PopupLayoutStyle.COMPACT -> 16.dp
+        PopupLayoutStyle.DEFAULT -> 20.dp
+        PopupLayoutStyle.EXPANDED -> 24.dp
+    }
+    val sectionGap = when (customization.layoutStyle) {
+        PopupLayoutStyle.COMPACT -> 8.dp
+        PopupLayoutStyle.DEFAULT -> 14.dp
+        PopupLayoutStyle.EXPANDED -> 18.dp
+    }
+    val amountFontSize = when (customization.layoutStyle) {
+        PopupLayoutStyle.COMPACT -> 34.sp
+        PopupLayoutStyle.DEFAULT -> 40.sp
+        PopupLayoutStyle.EXPANDED -> 44.sp
+    }
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val resolvedMode = when (currentThemeMode) {
         ThemeMode.MATERIAL_YOU -> if (isSystemDark) ThemeMode.DARK else ThemeMode.LIGHT
@@ -289,7 +323,7 @@ private fun ThemedInstantPopupCardContent(
         isAtmTransfer = isAtmTransfer
     )
 
-    val cardShape = RoundedCornerShape(28.dp)
+    val cardShape = RoundedCornerShape(customization.cardCornerRadiusDp.dp)
 
     val baseModifier = modifier
         .fillMaxWidth()
@@ -387,33 +421,34 @@ private fun ThemedInstantPopupCardContent(
         }
 
     val crossWindowBlurOk = com.omkarnub.kanri.ui.theme.GlassCapabilities.isCrossWindowBlurEnabled()
+    val glassDarkAlpha = if (crossWindowBlurOk) (0.64f - frost * 0.28f).coerceIn(0.32f, 0.70f) else (0.92f - frost * 0.12f)
     val cardModifier = when {
         isGlass -> baseModifier
             .clip(cardShape)
-            .background(Color(0xFF161A24).copy(alpha = if (crossWindowBlurOk) 0.42f else 0.84f))
+            .background(Color(0xFF161A24).copy(alpha = glassDarkAlpha))
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.26f),
-                        Color.White.copy(alpha = 0.11f),
-                        Color.White.copy(alpha = 0.18f)
+                        Color.White.copy(alpha = 0.10f + frost * 0.22f),
+                        Color.White.copy(alpha = 0.04f + frost * 0.10f),
+                        Color.White.copy(alpha = 0.08f + frost * 0.14f)
                     )
                 )
             )
             .background(
                 Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.06f + frost * 0.12f),
                         Color.Transparent
                     )
                 )
             )
             .border(
-                width = 1.25.dp,
+                width = (1.0f + frost * 0.4f).dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.64f),
-                        Color.White.copy(alpha = 0.22f)
+                        Color.White.copy(alpha = 0.35f + frost * 0.38f),
+                        Color.White.copy(alpha = 0.10f + frost * 0.16f)
                     )
                 ),
                 shape = cardShape
@@ -501,7 +536,7 @@ private fun ThemedInstantPopupCardContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+                        .padding(start = contentHorizontalPadding, end = contentHorizontalPadding, top = 8.dp, bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
             // Drag handle pill affordance (Natural Drag-Down to Dismiss)
@@ -518,14 +553,16 @@ private fun ThemedInstantPopupCardContent(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = formattedDateTime,
-                    fontFamily = GoogleSansFlex,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = dimGrey,
-                    textAlign = TextAlign.Center
-                )
+                if (customization.showTimestamp) {
+                    Text(
+                        text = formattedDateTime,
+                        fontFamily = popupFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = dimGrey,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 IconButton(
                     onClick = {
@@ -559,8 +596,8 @@ private fun ThemedInstantPopupCardContent(
             ) { targetAmount ->
                 Text(
                     text = "${if (isDebit) "-" else "+"} ${formatCurrency(targetAmount)}",
-                    fontFamily = GoogleSansFlex,
-                    fontSize = 40.sp,
+                    fontFamily = popupFontFamily,
+                    fontSize = amountFontSize,
                     fontWeight = FontWeight.Bold,
                     color = amountColor,
                     letterSpacing = (-0.5).sp,
@@ -573,7 +610,7 @@ private fun ThemedInstantPopupCardContent(
             // Merchant Name
             Text(
                 text = displayMerchant,
-                fontFamily = GoogleSansFlex,
+                fontFamily = popupFontFamily,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = primaryTextColor,
@@ -587,7 +624,7 @@ private fun ThemedInstantPopupCardContent(
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = brandTag.title,
-                    fontFamily = GoogleSansFlex,
+                    fontFamily = popupFontFamily,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Normal,
                     color = secondaryTextColor,
@@ -595,10 +632,10 @@ private fun ThemedInstantPopupCardContent(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(sectionGap))
 
-            // Account Selection Pills: auto-selects detected bank account while allowing instant override
-            if (!isAtmTransfer && bankAccounts.isNotEmpty()) {
+            // Account Selection Pills: auto-selects detected bank account (online accounts only; never Cash)
+            if (!isAtmTransfer && customization.showAccountPills && bankAccounts.isNotEmpty()) {
                 val orderedAccounts = remember(bankAccounts, selectedAccountId) {
                     if (selectedAccountId != null) {
                         val sel = bankAccounts.filter { it.id == selectedAccountId }
@@ -614,7 +651,7 @@ private fun ThemedInstantPopupCardContent(
                 ) {
                     Text(
                         text = if (isDebit) "Paid from" else "Credited to",
-                        fontFamily = GoogleSansFlex,
+                        fontFamily = popupFontFamily,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = dimGrey,
@@ -630,13 +667,13 @@ private fun ThemedInstantPopupCardContent(
                         orderedAccounts.forEach { acc ->
                             val isSelected = selectedWallet == "ONLINE" && selectedAccountId == acc.id
                             Surface(
-                                shape = RoundedCornerShape(50),
+                                shape = pillShape,
                                 color = if (isSelected) pillSelectedBg else pillUnselectedBg,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
+                                    .clip(pillShape)
                                     .then(
                                         if (isGlass && !isSelected) {
-                                            Modifier.border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(50))
+                                            Modifier.border(0.75.dp, Color.White.copy(alpha = 0.24f), pillShape)
                                         } else Modifier
                                     )
                                     .clickable {
@@ -664,7 +701,7 @@ private fun ThemedInstantPopupCardContent(
                                     )
                                     Text(
                                         text = acc.displayLabel,
-                                        fontFamily = GoogleSansFlex,
+                                        fontFamily = popupFontFamily,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) pillSelectedText else pillUnselectedText,
@@ -673,56 +710,8 @@ private fun ThemedInstantPopupCardContent(
                                 }
                             }
                         }
-
-                        // Cash fallback pill
-                        val isCashSelected = selectedWallet == "CASH"
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isCashSelected) pillSelectedBg else pillUnselectedBg,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .then(
-                                    if (isGlass && !isCashSelected) {
-                                        Modifier.border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(50))
-                                    } else Modifier
-                                )
-                                .clickable {
-                                    haptics.click()
-                                    selectedWallet = "CASH"
-                                    selectedAccountId = null
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (isCashSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = pillSelectedText,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Default.AccountBalanceWallet,
-                                    contentDescription = null,
-                                    tint = if (isCashSelected) pillSelectedText else pillUnselectedText,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Cash",
-                                    fontFamily = GoogleSansFlex,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isCashSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isCashSelected) pillSelectedText else pillUnselectedText,
-                                    maxLines = 1
-                                )
-                            }
-                        }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(sectionGap))
                 }
             }
 
@@ -760,7 +749,7 @@ private fun ThemedInstantPopupCardContent(
                             )
                             Text(
                                 text = if (isSearching) "Close search" else "Search categories",
-                                fontFamily = GoogleSansFlex,
+                                fontFamily = popupFontFamily,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = dimGrey
@@ -774,7 +763,7 @@ private fun ThemedInstantPopupCardContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(40.dp)
-                                .clip(RoundedCornerShape(50))
+                                .clip(pillShape)
                                 .background(inputBg)
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.CenterStart
@@ -795,7 +784,7 @@ private fun ThemedInstantPopupCardContent(
                                     onValueChange = { searchQuery = it },
                                     singleLine = true,
                                     textStyle = TextStyle(
-                                        fontFamily = GoogleSansFlex,
+                                        fontFamily = popupFontFamily,
                                         color = primaryTextColor,
                                         fontSize = 13.sp
                                     ),
@@ -805,7 +794,7 @@ private fun ThemedInstantPopupCardContent(
                                         if (searchQuery.isEmpty()) {
                                             Text(
                                                 text = "Search categories...",
-                                                fontFamily = GoogleSansFlex,
+                                                fontFamily = popupFontFamily,
                                                 color = inputPlaceholder,
                                                 fontSize = 13.sp
                                             )
@@ -843,10 +832,10 @@ private fun ThemedInstantPopupCardContent(
                         top5Categories.forEach { cat ->
                             val isSelected = selectedCategoryId == cat.id
                             Surface(
-                                shape = RoundedCornerShape(50),
+                                shape = pillShape,
                                 color = if (isSelected) pillSelectedBg else pillUnselectedBg,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
+                                    .clip(pillShape)
                                     .clickable {
                                         haptics.click()
                                         selectedCategoryId = if (isSelected) null else cat.id
@@ -873,7 +862,7 @@ private fun ThemedInstantPopupCardContent(
                                     )
                                     Text(
                                         text = cat.name,
-                                        fontFamily = GoogleSansFlex,
+                                        fontFamily = popupFontFamily,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) pillSelectedText else pillUnselectedText
@@ -883,71 +872,73 @@ private fun ThemedInstantPopupCardContent(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(sectionGap))
 
-                    // Notes prompt: Circular edges
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(inputBg)
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                    // Notes prompt (optional based on Popup Customization)
+                    if (customization.showNotesField) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                                .clip(pillShape)
+                                .background(inputBg)
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = inputPlaceholder,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            BasicTextField(
-                                value = noteText,
-                                onValueChange = { noteText = it },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    fontFamily = GoogleSansFlex,
-                                    color = primaryTextColor,
-                                    fontSize = 13.sp
-                                ),
-                                cursorBrush = SolidColor(primaryTextColor),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                                modifier = Modifier.weight(1f),
-                                decorationBox = { innerTextField ->
-                                    if (noteText.isEmpty()) {
-                                        Text(
-                                            text = "Add note (optional)...",
-                                            fontFamily = GoogleSansFlex,
-                                            color = inputPlaceholder,
-                                            fontSize = 13.sp
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = null,
+                                    tint = inputPlaceholder,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                BasicTextField(
+                                    value = noteText,
+                                    onValueChange = { noteText = it },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        fontFamily = popupFontFamily,
+                                        color = primaryTextColor,
+                                        fontSize = 13.sp
+                                    ),
+                                    cursorBrush = SolidColor(primaryTextColor),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                                    modifier = Modifier.weight(1f),
+                                    decorationBox = { innerTextField ->
+                                        if (noteText.isEmpty()) {
+                                            Text(
+                                                text = "Add note (optional)...",
+                                                fontFamily = popupFontFamily,
+                                                color = inputPlaceholder,
+                                                fontSize = 13.sp
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                )
+                                if (noteText.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { noteText = "" },
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear",
+                                            tint = secondaryTextColor,
+                                            modifier = Modifier.size(12.dp)
                                         )
                                     }
-                                    innerTextField()
-                                }
-                            )
-                            if (noteText.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { noteText = "" },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Clear",
-                                        tint = secondaryTextColor,
-                                        modifier = Modifier.size(12.dp)
-                                    )
                                 }
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(sectionGap))
+                    }
                 }
             }
 
@@ -966,22 +957,26 @@ private fun ThemedInstantPopupCardContent(
                     )
                 },
                 onSuccessComplete = {
-                    showBalanceView = true
+                    if (customization.showBalanceAfterSave) {
+                        showBalanceView = true
+                    } else {
+                        onDismiss()
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
 
             // Replace open in kanri with split expense hyperlink
-            if (isDebit && !isAtmTransfer) {
+            if (isDebit && !isAtmTransfer && customization.showSplitExpense) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "Split expense  ›",
-                    fontFamily = GoogleSansFlex,
+                    fontFamily = popupFontFamily,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = dimGrey,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
+                        .clip(pillShape)
                         .clickable {
                             haptics.click()
                             onSplitBill()
@@ -1016,6 +1011,7 @@ private fun ThemedInstantPopupCardContent(
             dimGrey = dimGrey,
             primaryTextColor = primaryTextColor,
             secondaryTextColor = secondaryTextColor,
+            fontFamily = popupFontFamily,
             onDismiss = onDismiss
         )
     }
@@ -1032,6 +1028,7 @@ private fun CurrentBalanceContent(
     dimGrey: Color,
     primaryTextColor: Color,
     secondaryTextColor: Color,
+    fontFamily: FontFamily = GoogleSansFlex,
     onDismiss: () -> Unit
 ) {
     // Automatically dismiss after 3 seconds as requested
@@ -1064,7 +1061,7 @@ private fun CurrentBalanceContent(
         // Title
         Text(
             text = if (balance != null) "Current Balance" else "Transaction Saved",
-            fontFamily = GoogleSansFlex,
+            fontFamily = fontFamily,
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Medium,
             color = dimGrey,
@@ -1089,7 +1086,7 @@ private fun CurrentBalanceContent(
                     textColor = primaryTextColor,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = GoogleSansFlex,
+                    fontFamily = fontFamily,
                     minCycles = 3,
                     cycleVariance = 3,
                     durationSeconds = 1.4f,
@@ -1101,7 +1098,7 @@ private fun CurrentBalanceContent(
 
             Text(
                 text = deltaText,
-                fontFamily = GoogleSansFlex,
+                fontFamily = fontFamily,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = deltaColor,
@@ -1113,7 +1110,7 @@ private fun CurrentBalanceContent(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = brandTitle,
-                fontFamily = GoogleSansFlex,
+                fontFamily = fontFamily,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Normal,
                 color = secondaryTextColor,

@@ -122,6 +122,10 @@ fun KanriTheme(
 ) {
     val context = LocalContext.current
     val themePrefs = remember(context) { ThemePreferences.getInstance(context) }
+    val customFontManager = remember(context) { CustomFontManager.getInstance(context) }
+    val customFontState by customFontManager.fontStateFlow.collectAsStateWithLifecycle()
+    val activeFontFamily = customFontState.fontFamily ?: GoogleSansFlex
+    val activeTypography = remember(activeFontFamily) { createKanriTypography(activeFontFamily) }
 
     val currentThemeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle()
     val isDynamicEnabled by themePrefs.dynamicColorFlow.collectAsStateWithLifecycle()
@@ -236,11 +240,12 @@ fun KanriTheme(
         LocalKanriGlass provides glassTokens,
         LocalGlassCapabilities provides glassCapabilities,
         LocalIsDarkTheme provides isDark,
+        LocalKanriFontFamily provides activeFontFamily,
         LocalTextSelectionColors provides textSelectionColors
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = activeTypography,
             content = content
         )
     }

@@ -16,6 +16,30 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Android 11+ package visibility for listing only installed payment apps in Settings -->
+    <queries>
+        <package android:name="com.google.android.apps.nbu.paisa.user" />
+        <package android:name="com.phonepe.app" />
+        <package android:name="net.one97.paytm" />
+        <package android:name="in.amazon.mShop.android.shopping" />
+        <package android:name="com.amazon.mShop.android.shopping" />
+        <package android:name="com.fampay.in" />
+        <package android:name="in.org.npci.upiapp" />
+        <package android:name="com.dreamplug.androidapp" />
+        <package android:name="com.naviapp" />
+        <package android:name="money.super.payments" />
+        <package android:name="com.mobikwik_new" />
+        <package android:name="indwin.c3.shareapp" />
+        <package android:name="money.jupiter" />
+        <package android:name="co.epifi.gro" />
+        <package android:name="com.bharatpe.app" />
+        <package android:name="com.freecharge.android" />
+        <package android:name="com.enstage.wibmo.hdfc" />
+        <package android:name="com.popclub.android" />
+        <package android:name="in.gokiwi.kiwitpap" />
+        <package android:name="com.samsung.android.spay" />
+    </queries>
+
     <application
         android:name=".KanriApplication"
         android:allowBackup="false"

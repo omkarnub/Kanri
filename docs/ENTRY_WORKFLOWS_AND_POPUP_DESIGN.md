@@ -1,6 +1,6 @@
 # Entry Workflows & Action Popup Design
 
-**Current Version:** 1.5.1 (Build 86)  
+**Current Version:** 1.6.0 (Build 87)  
 **Last Updated:** 2026-12-08  
 
 ---
@@ -113,7 +113,7 @@ When an incoming transaction SMS or UPI notification is received, Kanri presents
    - **Directional Disambiguation**: Horizontal gestures (`abs(dx) > abs(dy) * 1.15f`) are gracefully handed off to category pill horizontal scroll and the `KokonutSlideToConfirm` slider without interference or accidental dismissal.
 2. **Header**: Clean, centered dim grey date & timestamp (`07 Nov, 05:45 AM`) in `GoogleSansFlex` with an aligned close icon button.
 3. **Amount**: Large 40 sp bold currency typography in Vibrant Red (`#E54D2E`) for expense and Sage Green (`#30A46C`) for income.
-4. **Merchant, Tag & Account Selection Pills**: Clean merchant name, bank/wallet brand tag, and a horizontal row of confirmed bank account pills plus **Cash** (when confirmed accounts exist), auto-selecting the detected `accountId` and persisting overrides via `TransactionDao.updateAccountAndWallet` (while updating post-save `currentBalance` and brand label when switched).
+4. **Merchant, Tag & Account Selection Pills**: Clean merchant name, bank/wallet brand tag, and a horizontal row of confirmed online bank account pills (no Cash fallback pill) when `showAccountPills` is enabled and confirmed accounts exist, auto-selecting the detected `accountId` and persisting overrides via `TransactionDao.updateAccountAndWallet` (while updating post-save `currentBalance` and brand label when switched).
 5. **Left-Aligned Search**: Plain text hyperlink with search icon on the left to quickly expand the search input box.
 6. **Dynamic Contextual Category Pills**: Displays dynamically ranked categories in capsule pills (`RoundedCornerShape(50)`). Ranks categories based on historical usage frequency from past transactions and time-of-day contextual relevance (e.g. morning coffee/transit vs midday groceries vs evening dining), placing the smart-resolved category at index 0.
 7. **Capsule Notes Prompt**: Pill-shaped notes input box (`RoundedCornerShape(50)`) with clear button and `imePadding()` keyboard clearance.
@@ -123,8 +123,8 @@ When an incoming transaction SMS or UPI notification is received, Kanri presents
    - **"Current Balance" Header**: Dim grey medium label in `GoogleSansFlex`.
    - **Rolling Text Reel Animation (`RollingText`)**: Ported slot-machine physics using deterministic `mulberry32` PRNG. Each character travels through a vertical reel of rotating digits (`copies = cycles + 1`) decelerating via `expo.out` easing (`CubicBezierEasing(0.16f, 1.0f, 0.3f, 1.0f)`) with individual character duration variance.
    - **Bracketed Delta Amount**: Shows the added/deducted amount right next to the rolling balance: `[Amount with rolling animation](+amount/-amount)` in Sage Green (`#30A46C`) for income and Vibrant Red (`#E54D2E`) for expense.
-   - **All Google Sans Font**: Strictly adheres to `GoogleSansFlex` across all numbers, currency symbols, and text.
-   - **3-Second Auto-Dismissal**: Automatically dismisses the popup 3 seconds after the balance rolls into place (also dismissible immediately at any moment via natural drag-down).
+   - **All Google Sans / Configurable Popup Typography**: Uses `PopupFontChoice` (`App Font` honoring `CustomFontManager` via `LocalKanriFontFamily`, `Google Sans`, `Editorial Serif`, `Monospace`, or `Custom Font`) across header, amount, pills, notes, and post-save `CurrentBalanceContent`.
+   - **3-Second Auto-Dismissal & Customizer**: Automatically dismisses 3 seconds after the balance rolls into place (or immediately if `showBalanceAfterSave` is toggled off); customizable live in Settings (`PopupCustomizerScreen` + `PopupCustomizerPreferences`) for density, pill/input shape, card corner radius (`14dp`–`36dp`), frost intensity (`0%`–`100%`), and live test overlay preview.
 10. **Split Expense Action**: Direct hyperlink at the bottom ("Split expense ›") opening the split expense flow with pre-filled amount and merchant.
 
 ### Coordinated Pop-up & Pop-down Motion
@@ -140,7 +140,9 @@ The popup card shares the exact signature spring motion from `AddExpenseIncomePo
 - `app/src/main/java/com/omkarnub/kanri/ui/common/RollingText.kt`: Jetpack Compose port of GSAP slot-machine rolling digit reel component with `mulberry32` PRNG and `expo.out` easing.
 - `app/src/main/java/com/omkarnub/kanri/ui/popup/InstantPopupService.kt`: Overlay service managing `WindowManager.LayoutParams`, cross-window blur, background scrim, live balance resolution, and lifecycle.
 - `app/src/main/java/com/omkarnub/kanri/ui/common/kokonut/KokonutSlideToConfirm.kt`: Primary tactile slide-to-confirm slider component with ink flooding, spinner, and emerald green success state.
-- `app/src/main/java/com/omkarnub/kanri/ui/settings/SettingsComponents.kt`: Settings screen item for previewing the detection popup.
+- `app/src/main/java/com/omkarnub/kanri/ui/popup/PopupCustomizerPreferences.kt`: Offline preferences store for layout density, pill shape, corner radius, frost intensity, font choice, and element visibility toggles.
+- `app/src/main/java/com/omkarnub/kanri/ui/settings/PopupCustomizerScreen.kt`: Interactive live preview and customization studio with Play live-overlay test and Reset defaults.
+- `app/src/main/java/com/omkarnub/kanri/ui/theme/CustomFontManager.kt`: Offline `.ttf`/`.otf` validator (`Typeface` + magic header) and persistent `StateFlow` provider.
 - `app/src/main/java/com/omkarnub/kanri/ui/common/KanriGlass.kt`: Core glassmorphism tokens, `KanriGlassCard`, and `GlassLevel.EntrySheet`.
 - `app/src/main/java/com/omkarnub/kanri/ui/navigation/AddExpenseIncomePopup.kt`: Action popup menu and signature spring motion curves (`KanriMotion`).
 - `app/src/main/java/com/omkarnub/kanri/ui/navigation/MainNavigationScreen.kt`: Navigation host wiring floating dock popup and dialog triggers.

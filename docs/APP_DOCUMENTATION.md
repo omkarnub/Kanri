@@ -1,6 +1,6 @@
 # Kanri — Comprehensive Application Documentation & System Architecture Manual
 
-**Current Version:** 1.5.1 (Build 86)  
+**Current Version:** 1.6.0 (Build 87)  
 **Package Name:** `com.omkarnub.kanri`  
 **License:** GNU General Public License v3.0 ([GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.en.html))  
 **Target Platform:** Android 8.0+ (API Level 26 through API Level 37)  
@@ -212,20 +212,18 @@ Kanri uses a **dual-engine ingestion architecture**:
 
 ### 3.2 SMS Broadcast Parsing Subsystem (`SmsReceiver`, `SmsParser`, `BankSmsPatterns`)
 - **Broadcast Receiver:** `SmsReceiver` is registered with maximum system priority (`android:priority="999"`) and requires `android.permission.BROADCAST_SMS`.
-- **Supported Banks:** Over 15 major Indian public and private financial institutions are supported with specialized regex patterns in `BankSmsPatterns.kt`:
-  - **Public Sector:** State Bank of India (SBI), Bank of Baroda (BOB), Punjab National Bank (PNB), Canara Bank, Union Bank of India, Bank of India (BOI), Indian Bank, Central Bank of India, UCO Bank, Bank of Maharashtra, Punjab & Sind Bank, Indian Overseas Bank.
-  - **Private Sector:** HDFC Bank, ICICI Bank, Axis Bank, Kotak Mahindra Bank, IDFC FIRST Bank, IndusInd Bank, Yes Bank, Federal Bank, RBL Bank, IDBI Bank.
+- **Supported Banks & Cards:** **98 Indian banks, credit cards, small finance banks, payments banks, co-operative/gramin banks, and fintech issuers** are supported with specialized regex patterns in `BankSmsPatterns.kt`, including public/private sector banks, `IPPB`, `American Express`, `BOBCARD`, `J&K Bank`, `Jana SFB`, `Fino Payments Bank`, `super.money`, and `Navi`.
 - **Parsing Logic:**
   - Extracts **amount** (handles `Rs.`, `INR`, `₹`), **transaction type** (Debit vs. Credit vs. ATM), **account identifier** (`extractBankAccountOnly`) and **card mask** (`extractCardMask`) separately while preserving `extractAccount` backwards-compatibility, **reference number** (12-digit UTR or RRN), and **counterparty/merchant**.
   - Routes parsed bank names and masks through the 7-tier `BankAccountResolver` + `BankNameNormalizer` engine so manual aliases (`"bob"`, `"fampay"`), 3/4-digit masks, maskless SMS, and single-account debit card swipes (`alias_masks`) resolve cleanly without creating duplicate bank accounts.
   - Handles reversal notices, failed transaction notices, and OTP messages (OTP messages are strictly ignored and never persisted).
 
-### 3.3 Payment Notification Listener Subsystem (`KanriNotificationListenerService`)
-- Extends Android's `NotificationListenerService`, scoped strictly to financial and payment packages.
+### 3.3 Payment Notification Listener & Installed-Only Routing (`KanriNotificationListenerService`, `PaymentAppRoutingSheet`)
+- Extends Android's `NotificationListenerService`, scoped strictly to financial and payment packages (19 supported payment apps synced with `AndroidManifest.xml` `<queries>` declarations).
 - **Whitelisted Packages:**
-  - *UPI & Wallets:* Google Pay (`com.google.android.apps.nbu.paisa.user`), PhonePe (`com.phonepe.app`), Paytm (`net.one97.paytm`), CRED (`club.cred.android`), FamPay (`in.fampay`), BHIM (`in.org.npci.upiapp`), Amazon Pay (`in.amazon.mShop.android.shopping`).
-  - *Neobanks & Credit Apps:* Navi, Jupiter, Fibe.
-  - *Direct Bank Mobile Apps:* HDFC Mobile, ICICI iMobile, SBI YONO, Axis Mobile, Kotak 811, PNB One, BOB World, IDFC Optimus.
+  - *UPI & Wallets:* Google Pay, PhonePe, Paytm, Amazon Pay, FamPay, BHIM UPI, CRED, Navi, super.money, MobiKwik, Slice, Jupiter, Fi Money, BharatPe, Freecharge, PayZapp, POP UPI, Kiwi, Samsung Wallet.
+  - *Direct Bank Mobile Apps:* HDFC Mobile, ICICI iMobile, SBI YONO, Axis Mobile, Kotak 811, PNB One, BOB World, IDFC Optimus, IndusInd Mobile.
+- **Installed-Only Routing Sheet (`PaymentAppRoutingSheet`):** Queries `PackageManager` for installed supported payment apps and renders only detected apps (or an empty-state card if none are installed).
 - Ignores messaging apps (WhatsApp, Telegram, Signal) to ensure absolute user privacy.
 
 ### 3.4 Watchdog Self-Healing & Boot Auto-Rebinding
@@ -244,11 +242,11 @@ When a user pays at a store via UPI, both a payment app notification and a bank 
    - If the notification arrived first: the subsequent bank SMS enriches the record with the official bank institution name, exact UTR ref number, `accountId` via `BankAccountResolver` (triggering discovery notifications only if a genuinely new account is detected), and audit raw SMS.
    - If the bank SMS arrived first: the subsequent notification enriches the record by replacing cryptic bank codes with the clean merchant/payee name.
 
-### 3.6 Instant Detection Floating Overlay (`InstantPopupService`)
+### 3.6 Instant Detection Floating Overlay (`InstantPopupService`, `PopupCustomizerScreen`)
 When an expense or income is captured while the user is outside Kanri, an interactive floating card can appear (`InstantPopupService` utilizing `SYSTEM_ALERT_WINDOW`):
-- Displays the parsed amount, payee, and detected category with enhanced Glass blur (`blurBehindRadius`), multi-stop frosted surface gradients, and specular top rim.
-- Displays confirmed bank account & **Cash** pills (auto-selecting the detected `accountId`) and persists overrides via `TransactionDao.updateAccountAndWallet`, recalculating the post-save balance if switched.
-- Provides one-tap category reassignment chips, quick notes input (`imePadding()`), or immediate conversion into a split bill / lend record.
+- Displays the parsed amount, payee, and detected category with customizable Glass frost (`frostIntensity`-scaled `blurBehindRadius` & `dimAmount`), card corner radius (`14..36 dp`), pill shapes (`Capsule` / `Rounded` / `Sharp`), density (`Compact` / `Balanced` / `Spacious`), and typography (`PopupFontChoice` + custom `.ttf`/`.otf` via `CustomFontManager`).
+- Displays confirmed online bank account pills only (auto-selecting the detected `accountId`; **Cash** pill removed) and persists overrides via `TransactionDao.updateAccountAndWallet`, recalculating the post-save balance if switched.
+- Provides optional quick notes input (`imePadding()`), split bill action, timestamp header, and post-save balance reveal configured in `PopupCustomizerPreferences`.
 - Auto-dismisses after interaction with smooth spring physics.
 
 ---
@@ -553,13 +551,14 @@ com.omkarnub.kanri/
 │   │   ├── LendingReminderUtils.kt    # WhatsApp pre-filled reminder template builder
 │   │   └── LendingReminderWorker.kt   # Background overdue loan reminder worker
 │   │
-│   ├── notification/                  # Reminder scheduling
+│   ├── notification/                  # Reminder scheduling & UPI app routing
 │   │   ├── DailyReminderScheduler.kt  # 9 PM daily logging reminder scheduler
-│   │   └── DailyReminderWorker.kt     # Reminder notification builder
+│   │   ├── DailyReminderWorker.kt     # Reminder notification builder
+│   │   └── PaymentAppPreferences.kt   # 19 payment app notification capture & routing preferences
 │   │
 │   ├── parser/                        # Ingestion & regex parsing engines
 │   │   ├── SmsParser.kt               # SMS tokenizing & transaction extraction
-│   │   ├── BankSmsPatterns.kt         # Regex pattern repository for 15+ Indian banks
+│   │   ├── BankSmsPatterns.kt         # Regex pattern repository for 98 banks, cards & fintechs
 │   │   ├── NotificationParser.kt      # Payment app push notification parser
 │   │   └── NotificationDeduplicationHelper.kt # 5-min sliding window deduplication engine
 │   │
@@ -598,14 +597,14 @@ com.omkarnub.kanri/
 │   ├── navigation/                    # Compose Navigation host & route definitions
 │   ├── notification/                  # NotificationListenerService & Watchdog worker
 │   ├── onboarding/                    # Scene 0-7 brand intro & permissions setup
-│   ├── popup/                         # Floating action overlay service & cards
+│   ├── popup/                         # Floating action overlay service, cards & customizer prefs
 │   ├── quickentry/                    # QuickEntryActivity floating numpad
 │   ├── savings/                       # Savings goals dashboard & contribution sheets
 │   ├── search/                        # Multi-facet search, filter, and sort interface
 │   ├── security/                      # Biometric LockScreen composable
-│   ├── settings/                      # Preferences, theme switch, merchant rules editor
+│   ├── settings/                      # Preferences, PopupCustomizerScreen, PaymentAppRoutingSheet
 │   ├── splash/                        # Animated splash screen & KanriIntroLogo
-│   └── theme/                         # Color tokens, Typography, Haptics, and AppIconManager
+│   └── theme/                         # Color tokens, CustomFontManager, Typography, AppIconManager
 │
 └── widget/                            # Pixel DotTiles 12-Widget Subsystem
     ├── core/                          # Widget state & update coordinators
@@ -649,7 +648,7 @@ com.omkarnub.kanri/
 ./gradlew clean
 ```
 
-### 12.3 Unit & Benchmark Testing Suite (56 Suites, 348 Tests)
+### 12.3 Unit & Benchmark Testing Suite (56 Suites, 350 Tests)
 Kanri maintains comprehensive automated unit test coverage across all financial math, regex parsers, and deduplication logic, alongside a `:benchmark` Macrobenchmark module:
 ```bash
 # Execute complete unit test suite

@@ -5,6 +5,30 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-08
+
+### Added
+- **Instant Popup Customizer (`PopupCustomizerScreen`, `PopupCustomizerPreferences`)**:
+  - Added **Settings → Popup Customization** with a live interactive `InstantPopupCard` preview stage, one-tap **Test Live Overlay** play button (`InstantPopupService.triggerTestPopup` using non-mutating test transaction ID `-1L`), and **Reset** button.
+  - Supports **Layout Density** (`Compact` / `Balanced` / `Spacious`), **Pill & Input Shape** (`Capsule` / `Rounded` / `Sharp`), **Frost Intensity** slider (`0%`–`100%` driving both Glass card opacity/border and `WindowManager.LayoutParams` `blurBehindRadius`/`dimAmount`), **Card Corner Radius** slider (`14dp`–`36dp`), **Popup Font** selector (`App Font` / `Google Sans` / `Editorial Serif` / `Monospace` / `Custom Font`), and visibility toggles (`Bank Account Pills`, `Notes Input`, `Split Expense Action`, `Timestamp Header`, `Balance After Save`).
+- **App-Wide Custom `.ttf` / `.otf` Font Support (`CustomFontManager`, `Theme.kt`, `Type.kt`)**:
+  - Added **Settings → App Font (.ttf / .otf)** allowing offline document-picker import, SFNT/OpenType magic-header + `Typeface` validation (preventing fallback/corrupt files from applying or crashing), persistence across app restarts, and **Reset** back to `Google Sans Flex (Default)` with stored font deletion.
+  - Propagated `LocalKanriFontFamily` and `createKanriTypography(...)` across `KanriTheme`, Home, Settings, and `InstantPopupCard`.
+- **Expanded Bank & Payment App Coverage (98 Banks & 19 Payment Apps)**:
+  - Expanded `BankSmsPatterns.ALL_PATTERNS` to **98 bank, card, and fintech patterns** (adding `IPPB`, `AMEX`, `BOBCARD`, `Jammu & Kashmir Bank`, `TMB`, `DCB`, `CSB`, `Dhanlaxmi`, `Nainital`, `Jana SFB`, `ESAF`, `Capital SFB`, `North East SFB`, `Shivalik SFB`, `Unity SFB`, `Fino Payments Bank`, `NSDL Payments Bank`, regional rural/co-op banks, `Bajaj Finserv`, `Tata Neu`, `Kiwi`, `Scapia`, `super.money`, `Navi`, `Freecharge`, `BharatPe`) with matching aliases in `BankNameNormalizer`.
+  - Expanded `PaymentAppPreferences.SUPPORTED_APPS` to **19 payment apps** alongside `NotificationParser` and added Android 11+ `<queries>` package declarations in `AndroidManifest.xml` so `PaymentAppRoutingSheet` displays **only installed** payment apps (or a clean empty-state card).
+- **Unit Tests**: Added `SmsParserTest.testExpandedV2BanksAndCardsParsing_count98` and `NotificationParserTest.testExpandedPaymentApps_19SupportedPackagesAndDisplayNames` (**350 unit tests across 56 suites**).
+
+### Changed
+- **Instant Popup Account Pills (`InstantPopupCard.kt`)**: Removed the fallback **Cash** pill from the floating popup account selector so `Paid from` / `Credited to` shows strictly confirmed online bank/wallet accounts.
+
+### Fixed
+- **Notification Package Whitelist & Settings Compile (`NotificationParser.kt`, `SettingsScreen.kt`, `CustomFontManager.kt`)**:
+  - Added all 9 newly supported payment packages to `NotificationParser.SUPPORTED_PAYMENT_PACKAGES` so `isPackageSupported(...)` matches all 19 payment apps.
+  - Added missing `androidx.compose.ui.draw.clip` import in `SettingsScreen.kt` for the custom font Reset control.
+  - Hardened `CustomFontManager` font verification with SFNT/OTF magic bytes and `Typeface.DEFAULT` rejection checks.
+- **Version Bump**: Bumped version to `1.6.0` (Build 87).
+
 ## [1.5.1] - 2026-12-08
 
 ### Fixed
