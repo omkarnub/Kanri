@@ -131,6 +131,31 @@ class WalletRepositoryTest {
             }
         }
 
+        override suspend fun updateAccountAndWallet(id: Long, wallet: String, accountId: Long?, bank: String?) {
+            val idx = transactions.indexOfFirst { it.id == id }
+            if (idx != -1) {
+                transactions[idx] = transactions[idx].copy(wallet = wallet, accountId = accountId, bank = bank)
+                updateFlow()
+            }
+        }
+
+        override suspend fun enrichAccountIdIfEmpty(id: Long, accountId: Long) {
+            val idx = transactions.indexOfFirst { it.id == id }
+            if (idx != -1 && transactions[idx].accountId == null) {
+                transactions[idx] = transactions[idx].copy(accountId = accountId)
+                updateFlow()
+            }
+        }
+
+        override suspend fun relinkUnassignedBankTransactions(bankName: String, accountId: Long) {
+            transactions.forEachIndexed { idx, tx ->
+                if (tx.accountId == null && tx.wallet == "ONLINE" && tx.bank.equals(bankName, ignoreCase = true)) {
+                    transactions[idx] = tx.copy(accountId = accountId)
+                }
+            }
+            updateFlow()
+        }
+
         override suspend fun enrichBankIfGeneric(id: Long, bank: String) {}
         override suspend fun enrichRawSmsIfFromNotification(id: Long, rawSms: String) {}
 

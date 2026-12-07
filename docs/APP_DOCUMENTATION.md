@@ -1,6 +1,6 @@
 # Kanri — Comprehensive Application Documentation & System Architecture Manual
 
-**Current Version:** 1.4.2 (Build 84)  
+**Current Version:** 1.5.0 (Build 85)  
 **Package Name:** `com.omkarnub.kanri`  
 **License:** GNU General Public License v3.0 ([GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.en.html))  
 **Target Platform:** Android 8.0+ (API Level 26 through API Level 37)  
@@ -133,7 +133,7 @@ Kanri strictly follows Clean Architecture principles, ensuring modularity, isola
                             │ Room DAOs / SharedPreferences
 ┌───────────────────────────▼────────────────────────────┐
 │                Local Data Source Layer                 │
-│  - SQLCipher Encrypted SQLite Database (Room v13)      │
+│  - SQLCipher Encrypted SQLite Database (Room v16)      │
 │  - Hardware-Backed EncryptedSharedPreferences          │
 │  - Local App Storage (No Plaintext Secrets)            │
 └────────────────────────────────────────────────────────┘
@@ -172,7 +172,7 @@ flowchart TD
     end
 
     subgraph Storage["Encrypted Storage Layer"]
-        DB[(Room + SQLCipher AES-256<br/>Database Version 13)]
+        DB[(Room + SQLCipher AES-256<br/>Database Version 16)]
         KEYSTORE[Android Keystore MasterKey] -. unlocks .-> DB
     end
 
@@ -216,7 +216,8 @@ Kanri uses a **dual-engine ingestion architecture**:
   - **Public Sector:** State Bank of India (SBI), Bank of Baroda (BOB), Punjab National Bank (PNB), Canara Bank, Union Bank of India, Bank of India (BOI), Indian Bank, Central Bank of India, UCO Bank, Bank of Maharashtra, Punjab & Sind Bank, Indian Overseas Bank.
   - **Private Sector:** HDFC Bank, ICICI Bank, Axis Bank, Kotak Mahindra Bank, IDFC FIRST Bank, IndusInd Bank, Yes Bank, Federal Bank, RBL Bank, IDBI Bank.
 - **Parsing Logic:**
-  - Extracts **amount** (handles `Rs.`, `INR`, `₹`), **transaction type** (Debit vs. Credit vs. ATM), **account identifier** (last 4 digits), **reference number** (12-digit UTR or RRN), and **counterparty/merchant**.
+  - Extracts **amount** (handles `Rs.`, `INR`, `₹`), **transaction type** (Debit vs. Credit vs. ATM), **account identifier** (`extractBankAccountOnly`) and **card mask** (`extractCardMask`) separately while preserving `extractAccount` backwards-compatibility, **reference number** (12-digit UTR or RRN), and **counterparty/merchant**.
+  - Routes parsed bank names and masks through the 7-tier `BankAccountResolver` + `BankNameNormalizer` engine so manual aliases (`"bob"`, `"fampay"`), 3/4-digit masks, maskless SMS, and single-account debit card swipes (`alias_masks`) resolve cleanly without creating duplicate bank accounts.
   - Handles reversal notices, failed transaction notices, and OTP messages (OTP messages are strictly ignored and never persisted).
 
 ### 3.3 Payment Notification Listener Subsystem (`KanriNotificationListenerService`)
@@ -240,14 +241,14 @@ When a user pays at a store via UPI, both a payment app notification and a bank 
 2. **5-Minute Temporal Sliding Window (`DEDUPE_WINDOW_MS = 300,000 ms`):**
    - If an incoming transaction matches an existing record within $\pm 5$ minutes with identical amount and transaction type (Debit/Credit), Kanri treats them as the same event.
 3. **Bi-Directional Enrichment:**
-   - If the notification arrived first: the subsequent bank SMS enriches the record with the official bank institution name, exact UTR ref number, and audit raw SMS.
+   - If the notification arrived first: the subsequent bank SMS enriches the record with the official bank institution name, exact UTR ref number, `accountId` via `BankAccountResolver` (triggering discovery notifications only if a genuinely new account is detected), and audit raw SMS.
    - If the bank SMS arrived first: the subsequent notification enriches the record by replacing cryptic bank codes with the clean merchant/payee name.
 
 ### 3.6 Instant Detection Floating Overlay (`InstantPopupService`)
 When an expense or income is captured while the user is outside Kanri, an interactive floating card can appear (`InstantPopupService` utilizing `SYSTEM_ALERT_WINDOW`):
-- Displays the parsed amount, payee, and detected category.
-- Provides one-tap category reassignment chips.
-- Allows adding a quick note or converting the expense into a split bill / lend record immediately.
+- Displays the parsed amount, payee, and detected category with enhanced Glass blur (`blurBehindRadius`), multi-stop frosted surface gradients, and specular top rim.
+- Displays confirmed bank account & **Cash** pills (auto-selecting the detected `accountId`) and persists overrides via `TransactionDao.updateAccountAndWallet`, recalculating the post-save balance if switched.
+- Provides one-tap category reassignment chips, quick notes input (`imePadding()`), or immediate conversion into a split bill / lend record.
 - Auto-dismisses after interaction with smooth spring physics.
 
 ---
@@ -524,7 +525,9 @@ com.omkarnub.kanri/
 │   │   └── CloudBackupWorker.kt       # Background automated sync worker
 │   │
 │   ├── db/                            # SQLCipher encrypted Room database layer
-│   │   ├── KanriDatabase.kt           # RoomDatabase (v13), migrations, default categories
+│   │   ├── KanriDatabase.kt           # RoomDatabase (v16), migrations, default categories
+│   │   ├── BankAccountEntity.kt       # Multi-bank account schema (alias_masks, is_ignored)
+│   │   ├── BankAccountDao.kt          # Bank account discovery, confirmation & merge queries
 │   │   ├── DatabaseKeyManager.kt      # Android Keystore MasterKey passphrase derivation
 │   │   ├── TransactionEntity.kt       # Transaction schema & indices
 │   │   ├── TransactionDao.kt          # Flow queries, aggregations, UTR lookup
@@ -565,9 +568,13 @@ com.omkarnub.kanri/
 │   │   ├── BiometricHelper.kt         # BiometricPrompt authentication manager
 │   │   └── ScreenLockWatcher.kt       # ACTION_SCREEN_OFF broadcast receiver
 │   │
-│   └── wallet/                        # Multi-wallet domain logic
+│   └── wallet/                        # Multi-wallet & multi-bank domain logic
+│       ├── BankNameNormalizer.kt      # Canonical bank name & mask normalization
+│       ├── BankAccountResolver.kt     # 7-tier multi-bank account resolution & merge engine
+│       ├── BankAccountDiscoveryNotifier.kt # Offline notification for newly discovered accounts
+│       ├── WalletRepository.kt        # Reactive balances, transfers, per-account reconciliation
 │       ├── WalletPreferences.kt       # Wallet mode and configuration preferences
-│       ├── WalletBalanceCalculator.kt # Running cash & online balance aggregator
+│       ├── WalletBalanceCalculator.kt # Running cash, online & bank account balance aggregator
 │       └── AtmWithdrawalMode.kt       # Enum for SPENDING vs. TRANSFER_TO_CASH
 │
 ├── receiver/                          # Android Broadcast Receivers
@@ -642,7 +649,7 @@ com.omkarnub.kanri/
 ./gradlew clean
 ```
 
-### 12.3 Unit & Benchmark Testing Suite (55 Suites, 339 Tests)
+### 12.3 Unit & Benchmark Testing Suite (56 Suites, 348 Tests)
 Kanri maintains comprehensive automated unit test coverage across all financial math, regex parsers, and deduplication logic, alongside a `:benchmark` Macrobenchmark module:
 ```bash
 # Execute complete unit test suite
@@ -654,7 +661,8 @@ Kanri maintains comprehensive automated unit test coverage across all financial 
 - `FinancialHealthCalculatorTest`: Tests mathematical precision of the 4 health pillars across edge-case income/debt scenarios.
 - `SavingsGoalCalculatorTest`: Tests daily/monthly pacing calculations, leap years, and milestone dates.
 - `WidgetRendererTest`: Validates canvas coordinate math and multi-currency symbol positioning.
-- `DatabaseMigrationTest`: Validates integrity of SQLite table migrations from v5 through v13.
+- `DatabaseMigrationTest`: Validates integrity of SQLite table migrations from v5 through v16 (`MIGRATION_15_16` adds `alias_masks` and `is_ignored`).
+- `BankAccountResolverTest`: Validates 7-tier multi-bank resolution, alias mask learning, manual normalization, TPAP wrapper guards, and pending discovery merge/dismissal.
 
 ### 12.4 ProGuard/R8 Minification & Code Shrinking
 In release builds, R8 Full Mode minifies code (`isDebuggable = false`, `isProfileable = false`), strips unused resources, and compiles `baseline-prof.txt` + `startup-prof.txt` profiles:

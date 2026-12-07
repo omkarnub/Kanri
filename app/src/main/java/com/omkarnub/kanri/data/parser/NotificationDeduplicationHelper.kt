@@ -5,12 +5,25 @@ import com.omkarnub.kanri.data.db.BankAccountEntity
 import com.omkarnub.kanri.data.db.CategoryDao
 import com.omkarnub.kanri.data.db.TransactionDao
 import com.omkarnub.kanri.data.db.TransactionEntity
+import com.omkarnub.kanri.data.wallet.AccountResolution
+import com.omkarnub.kanri.data.wallet.BankAccountResolver
+import com.omkarnub.kanri.data.wallet.BankNameNormalizer
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 sealed class DeduplicationResult {
-    data class Inserted(val id: Long, val entity: TransactionEntity, val newlyDiscoveredAccount: BankAccountEntity? = null) : DeduplicationResult()
-    data class Enriched(val id: Long, val updatedCounterparty: String) : DeduplicationResult()
+    data class Inserted(
+        val id: Long,
+        val entity: TransactionEntity,
+        val newlyDiscoveredAccount: BankAccountEntity? = null
+    ) : DeduplicationResult()
+
+    data class Enriched(
+        val id: Long,
+        val updatedCounterparty: String,
+        val newlyDiscoveredAccount: BankAccountEntity? = null
+    ) : DeduplicationResult()
+
     data class SkippedDuplicate(val existingId: Long) : DeduplicationResult()
 }
 
@@ -22,7 +35,8 @@ sealed class DeduplicationResult {
  * 2. When both an SMS and a notification fire for the same incoming payment:
  *    - If amount matches and timestamps are within 5 minutes (+/- 300,000 ms), they are merged
  *      into a single transaction rather than creating duplicates.
- *    - If notification arrived first, subsequent bank SMS enriches the bank institution, refNo, and raw SMS.
+ *    - If notification arrived first, subsequent bank SMS enriches the bank institution, refNo,
+ *      accountId (via BankAccountResolver), and raw SMS.
  *    - If bank SMS arrived first, subsequent notification enriches the payee/counterparty display name.
  * 3. If amounts differ or timestamps are > 5 minutes apart, they are kept as separate entries.
  * 4. Exact ref_no (UTR) match always deduplicates.
@@ -42,26 +56,59 @@ object NotificationDeduplicationHelper {
         bankAccountDao: BankAccountDao? = null,
         routeOverride: String? = null
     ): DeduplicationResult = ingestionMutex.withLock {
+        val normalizedBank = parsed.bank?.let { BankNameNormalizer.normalize(it).ifBlank { it } }
+        val accountMaskForResolver = if (parsed.isAccountFromCard) null else parsed.account
+        val cardMaskForResolver = parsed.cardMask ?: if (parsed.isAccountFromCard) parsed.account else null
+
         // 1. Check exact ref_no if present
         if (!parsed.refNo.isNullOrBlank()) {
             val existingByRef = dao.findByRefNo(parsed.refNo)
             if (existingByRef != null) {
                 var enriched = false
+                var discoveredOnEnrich: BankAccountEntity? = null
                 val incomingParty = parsed.counterparty
                 if (incomingParty != null && shouldEnrich(existingByRef.counterparty, incomingParty)) {
                     dao.enrichCounterpartyIfEmpty(existingByRef.id, incomingParty, incomingParty)
                     enriched = true
                 }
-                if (!parsed.bank.isNullOrBlank() && (existingByRef.bank == null || isPaymentAppBank(existingByRef.bank))) {
-                    dao.enrichBankIfGeneric(existingByRef.id, parsed.bank)
+                if (!normalizedBank.isNullOrBlank() && (existingByRef.bank == null || isPaymentAppBank(existingByRef.bank))) {
+                    dao.enrichBankIfGeneric(existingByRef.id, normalizedBank)
                     enriched = true
                 }
                 if (parsed.rawText.isNotBlank() && isBankSms(parsed.rawText)) {
                     dao.enrichRawSmsIfFromNotification(existingByRef.id, parsed.rawText)
                     enriched = true
                 }
+                if (existingByRef.accountId == null && bankAccountDao != null && existingByRef.wallet == "ONLINE" && !normalizedBank.isNullOrBlank()) {
+                    when (val accRes = BankAccountResolver.resolve(
+                        bankAccountDao = bankAccountDao,
+                        rawBank = normalizedBank,
+                        rawAccountMask = accountMaskForResolver,
+                        rawCardMask = cardMaskForResolver,
+                        balance = parsed.balance,
+                        timestamp = parsed.timestamp
+                    )) {
+                        is AccountResolution.Matched -> {
+                            dao.enrichAccountIdIfEmpty(existingByRef.id, accRes.accountId)
+                            enriched = true
+                        }
+                        is AccountResolution.AutoCreatedFirst -> {
+                            dao.enrichAccountIdIfEmpty(existingByRef.id, accRes.accountId)
+                            enriched = true
+                        }
+                        is AccountResolution.PendingDiscovery -> {
+                            discoveredOnEnrich = accRes.pendingAccount
+                            enriched = true
+                        }
+                        AccountResolution.IgnoredOrUnmatched -> Unit
+                    }
+                }
                 if (enriched) {
-                    return@withLock DeduplicationResult.Enriched(existingByRef.id, parsed.counterparty ?: existingByRef.counterparty ?: "")
+                    return@withLock DeduplicationResult.Enriched(
+                        id = existingByRef.id,
+                        updatedCounterparty = parsed.counterparty ?: existingByRef.counterparty ?: "",
+                        newlyDiscoveredAccount = discoveredOnEnrich
+                    )
                 }
                 return@withLock DeduplicationResult.SkippedDuplicate(existingByRef.id)
             }
@@ -93,6 +140,7 @@ object NotificationDeduplicationHelper {
 
         if (existingMatch != null && !hasDifferentRefNo && !hasDistinctMerchants) {
             var enriched = false
+            var discoveredOnEnrich: BankAccountEntity? = null
             val incomingParty = parsed.counterparty
             if (incomingParty != null && shouldEnrich(existingMatch.counterparty, incomingParty)) {
                 dao.enrichCounterpartyIfEmpty(existingMatch.id, incomingParty, incomingParty)
@@ -102,16 +150,44 @@ object NotificationDeduplicationHelper {
                 dao.enrichRefNoIfEmpty(existingMatch.id, parsed.refNo)
                 enriched = true
             }
-            if (!parsed.bank.isNullOrBlank() && (existingMatch.bank == null || isPaymentAppBank(existingMatch.bank))) {
-                dao.enrichBankIfGeneric(existingMatch.id, parsed.bank)
+            if (!normalizedBank.isNullOrBlank() && (existingMatch.bank == null || isPaymentAppBank(existingMatch.bank))) {
+                dao.enrichBankIfGeneric(existingMatch.id, normalizedBank)
                 enriched = true
             }
             if (parsed.rawText.isNotBlank() && isBankSms(parsed.rawText)) {
                 dao.enrichRawSmsIfFromNotification(existingMatch.id, parsed.rawText)
                 enriched = true
             }
+            if (existingMatch.accountId == null && bankAccountDao != null && existingMatch.wallet == "ONLINE" && !normalizedBank.isNullOrBlank()) {
+                when (val accRes = BankAccountResolver.resolve(
+                    bankAccountDao = bankAccountDao,
+                    rawBank = normalizedBank,
+                    rawAccountMask = accountMaskForResolver,
+                    rawCardMask = cardMaskForResolver,
+                    balance = parsed.balance,
+                    timestamp = parsed.timestamp
+                )) {
+                    is AccountResolution.Matched -> {
+                        dao.enrichAccountIdIfEmpty(existingMatch.id, accRes.accountId)
+                        enriched = true
+                    }
+                    is AccountResolution.AutoCreatedFirst -> {
+                        dao.enrichAccountIdIfEmpty(existingMatch.id, accRes.accountId)
+                        enriched = true
+                    }
+                    is AccountResolution.PendingDiscovery -> {
+                        discoveredOnEnrich = accRes.pendingAccount
+                        enriched = true
+                    }
+                    AccountResolution.IgnoredOrUnmatched -> Unit
+                }
+            }
             if (enriched) {
-                return@withLock DeduplicationResult.Enriched(existingMatch.id, parsed.counterparty ?: existingMatch.counterparty ?: "")
+                return@withLock DeduplicationResult.Enriched(
+                    id = existingMatch.id,
+                    updatedCounterparty = parsed.counterparty ?: existingMatch.counterparty ?: "",
+                    newlyDiscoveredAccount = discoveredOnEnrich
+                )
             }
             return@withLock DeduplicationResult.SkippedDuplicate(existingMatch.id)
         }
@@ -145,7 +221,7 @@ object NotificationDeduplicationHelper {
                 parsed.counterparty.trim().equals("upi", ignoreCase = true) ||
                 parsed.counterparty.trim().equals("upi payment", ignoreCase = true) ||
                 parsed.counterparty.trim().equals("bank transfer", ignoreCase = true)
-        val isLowConfidence = parsed.sourceType == SourceType.UNKNOWN || (parsed.bank == null && parsed.refNo == null)
+        val isLowConfidence = parsed.sourceType == SourceType.UNKNOWN || (normalizedBank == null && parsed.refNo == null)
 
         val isCashDepositCredit = parsed.type == TransactionType.CREDIT && (
                 parsed.rawText.contains("cdm", ignoreCase = true) ||
@@ -166,9 +242,7 @@ object NotificationDeduplicationHelper {
             else -> false to null
         }
 
-        // Multi-bank account resolution:
-        // - First-time setup (0 confirmed accounts): auto-add detected bank account as confirmed.
-        // - Existing accounts (>=1 confirmed): insert as pending discovery (isConfirmed = false) and notify user.
+        // 4. Multi-bank account resolution via BankAccountResolver (7-tier smart matching)
         var finalWallet = resolvedWallet.wallet
         var finalTransferToWallet = resolvedWallet.transferToWallet
         var resolvedAccountId: Long? = null
@@ -187,44 +261,19 @@ object NotificationDeduplicationHelper {
                 finalTransferToWallet = cleanRoute
             }
         }
-        if (resolvedAccountId == null && bankAccountDao != null && finalWallet == "ONLINE" && !parsed.bank.isNullOrBlank()) {
-            val cleanBank = parsed.bank.trim()
-            val cleanMask = parsed.account?.trim() ?: ""
-            val existingAccount = bankAccountDao.findByBankAndMask(cleanBank, cleanMask)
-            if (existingAccount != null) {
-                if (existingAccount.isConfirmed && !existingAccount.isArchived) {
-                    resolvedAccountId = existingAccount.id
-                }
-            } else {
-                val confirmedCount = bankAccountDao.getConfirmedCount()
-                if (confirmedCount == 0) {
-                    // SMS Avl Bal is already post-transaction; set openingTimestamp = timestamp + 1ms when balance is present so this tx isn't applied twice
-                    val autoAccount = BankAccountEntity(
-                        bankName = cleanBank,
-                        accountMask = cleanMask,
-                        openingBalance = parsed.balance ?: 0.0,
-                        openingTimestamp = if (parsed.balance != null) parsed.timestamp + 1L else parsed.timestamp,
-                        isDefault = true,
-                        isConfirmed = true
-                    )
-                    val newAccId = bankAccountDao.insert(autoAccount)
-                    if (newAccId > 0L) {
-                        resolvedAccountId = newAccId
-                    }
-                } else {
-                    val pendingAccount = BankAccountEntity(
-                        bankName = cleanBank,
-                        accountMask = cleanMask,
-                        openingBalance = parsed.balance ?: 0.0,
-                        openingTimestamp = if (parsed.balance != null) parsed.timestamp + 1L else parsed.timestamp,
-                        isDefault = false,
-                        isConfirmed = false
-                    )
-                    val newAccId = bankAccountDao.insert(pendingAccount)
-                    if (newAccId > 0L) {
-                        discoveredPendingAccount = pendingAccount.copy(id = newAccId)
-                    }
-                }
+        if (resolvedAccountId == null && bankAccountDao != null && finalWallet == "ONLINE" && !normalizedBank.isNullOrBlank()) {
+            when (val accRes = BankAccountResolver.resolve(
+                bankAccountDao = bankAccountDao,
+                rawBank = normalizedBank,
+                rawAccountMask = accountMaskForResolver,
+                rawCardMask = cardMaskForResolver,
+                balance = parsed.balance,
+                timestamp = parsed.timestamp
+            )) {
+                is AccountResolution.Matched -> resolvedAccountId = accRes.accountId
+                is AccountResolution.AutoCreatedFirst -> resolvedAccountId = accRes.accountId
+                is AccountResolution.PendingDiscovery -> discoveredPendingAccount = accRes.pendingAccount
+                AccountResolution.IgnoredOrUnmatched -> Unit
             }
         }
 
@@ -234,7 +283,7 @@ object NotificationDeduplicationHelper {
             sourceType = parsed.sourceType.name,
             counterparty = parsed.counterparty,
             displayName = com.omkarnub.kanri.util.BrandFormatter.cleanMerchantName(parsed.counterparty).ifBlank { parsed.counterparty },
-            bank = parsed.bank,
+            bank = normalizedBank,
             refNo = parsed.refNo,
             timestamp = parsed.timestamp,
             categoryId = categoryId,

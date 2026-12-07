@@ -1,7 +1,7 @@
 # Entry Workflows & Action Popup Design
 
-**Current Version:** 1.19.7 (Build 74)  
-**Last Updated:** 2026-11-18  
+**Current Version:** 1.5.0 (Build 85)  
+**Last Updated:** 2026-12-08  
 
 ---
 
@@ -95,9 +95,9 @@ flowchart LR
 When an incoming transaction SMS or UPI notification is received, Kanri presents an interactive floating card directly over the screen:
 
 ### Visual Architecture & Glassmorphic Optics
-- **Android WindowManager Compositor Blur**: On Android 12+ (API 31+), the overlay window enables `FLAG_BLUR_BEHIND` with `blurBehindRadius = 45.dp` in Glass mode.
-- **45% Dark Scrim Backdrop**: A full-screen translucent scrim (`Color.Black.copy(alpha = 0.45f)`) dims the underlying screen with coordinated `fadeIn`/`fadeOut` transitions.
-- **Translucent Frosted Card Container**: The card is rendered with a 35% dark tint (`#141622` at 0.35 alpha), a vertical white sheen gradient, a 0.8 dp specular gradient border, and an inner 1 dp top specular highlight rim, allowing the hardware-accelerated 45 dp blur of the underlying screen to shine through cleanly with real optical depth.
+- **Android WindowManager Compositor Blur**: On Android 12+ (API 31+), the overlay window enables `FLAG_BLUR_BEHIND` with `blurBehindRadius` (`48..160 px`, `56.dp` scaled) and lighter `0.20f` window dim.
+- **Adaptive Scrim Backdrop**: A full-screen translucent scrim (`Color.Black.copy(alpha = 0.26f)` on Glass, `0.55f` on Light/Dark/AMOLED) dims the underlying screen with coordinated `fadeIn`/`fadeOut` transitions.
+- **Translucent Frosted Card Container**: In Glass mode, the card uses a deep dark slate base (`#161A24` at `0.42f` blur-enabled / `0.84f` fallback), multi-stop vertical and radial white sheen gradients, a `1.25.dp` vertical specular border, and a `1.5.dp` top specular highlight rim for crisp contrast over bright blurred backdrops.
 - **Theme-Adaptive Surface**: Unified across all themes:
   - **Glass Mode**: Hardware-accelerated cross-window blur with translucent specular glass card.
   - **Light Mode**: Pure crisp white elevated surface (`#FFFFFF`) with subtle border and elevation shadow.
@@ -113,10 +113,10 @@ When an incoming transaction SMS or UPI notification is received, Kanri presents
    - **Directional Disambiguation**: Horizontal gestures (`abs(dx) > abs(dy) * 1.15f`) are gracefully handed off to category pill horizontal scroll and the `KokonutSlideToConfirm` slider without interference or accidental dismissal.
 2. **Header**: Clean, centered dim grey date & timestamp (`07 Nov, 05:45 AM`) in `GoogleSansFlex` with an aligned close icon button.
 3. **Amount**: Large 40 sp bold currency typography in Vibrant Red (`#E54D2E`) for expense and Sage Green (`#30A46C`) for income.
-4. **Merchant & Tag**: Clean merchant name and bank/wallet brand tag.
+4. **Merchant, Tag & Account Selection Pills**: Clean merchant name, bank/wallet brand tag, and a horizontal row of confirmed bank account pills plus **Cash** (when confirmed accounts exist), auto-selecting the detected `accountId` and persisting overrides via `TransactionDao.updateAccountAndWallet` (while updating post-save `currentBalance` and brand label when switched).
 5. **Left-Aligned Search**: Plain text hyperlink with search icon on the left to quickly expand the search input box.
 6. **Dynamic Contextual Category Pills**: Displays dynamically ranked categories in capsule pills (`RoundedCornerShape(50)`). Ranks categories based on historical usage frequency from past transactions and time-of-day contextual relevance (e.g. morning coffee/transit vs midday groceries vs evening dining), placing the smart-resolved category at index 0.
-7. **Capsule Notes Prompt**: Pill-shaped notes input box (`RoundedCornerShape(50)`) with clear button.
+7. **Capsule Notes Prompt**: Pill-shaped notes input box (`RoundedCornerShape(50)`) with clear button and `imePadding()` keyboard clearance.
 8. **Primary Slide-to-Confirm Slider (`KokonutSlideToConfirm`)**: Unified 1:1 Apple Fluid Design drag gesture with rubberband resistance, fluid ink trailing layer, dynamic confirming state ("Saving…"), and morphing emerald green success checkmark banner ("Expense saved!" / "Income added!") with tactile haptic pulse and 850ms hold before transitioning to the Current Balance view.
 9. **Post-Confirmation "Current Balance" View with Rolling Text Animation & Bracketed Delta**:
    - **Down-to-Up Transition**: Smooth physical slide transition (`slideInVertically` from bottom + `fadeIn` paired with exiting form's `slideOutVertically` upward + `fadeOut` and animated `SizeTransform`) directly inside the card container.

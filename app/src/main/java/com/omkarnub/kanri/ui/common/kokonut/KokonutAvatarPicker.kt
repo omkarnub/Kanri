@@ -38,7 +38,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -62,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -81,6 +84,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -608,6 +613,7 @@ fun MorphingFace(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun KokonutAvatarPicker(
     initialName: String = "Robin Vale",
@@ -625,6 +631,10 @@ fun KokonutAvatarPicker(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val inputBringIntoViewRequester = remember { BringIntoViewRequester() }
+    val bezelSizeDp = if (useGlassCard) 152.dp else AVATAR_BEZEL.dp
+    val coinSizeDp = if (useGlassCard) 112.dp else AVATAR_COIN.dp
 
     var displayName by remember { mutableStateOf(initialName) }
     var useInitials by remember { mutableStateOf(initialVariant < 0) }
@@ -755,7 +765,7 @@ fun KokonutAvatarPicker(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(horizontal = if (useGlassCard) 18.dp else 20.dp, vertical = if (useGlassCard) 14.dp else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Header: Title & Description
@@ -779,15 +789,15 @@ fun KokonutAvatarPicker(
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(if (useGlassCard) 10.dp else 18.dp))
 
-            // Bezel Stage (176dp) with rotating ticks and index mark
+            // Bezel Stage with rotating ticks and index mark
             val bezelRotation = angleAnim.value / 15f
             val tiltAngle = angleAnim.value - 180f * (angleAnim.value / 180f).roundToInt()
 
             Box(
                 modifier = Modifier
-                    .size(AVATAR_BEZEL.dp)
+                    .size(bezelSizeDp)
                     .pointerInput(currentVariant, selectedSlot) {
                         var startX = 0f
                         var startAngle = 0f
@@ -900,10 +910,10 @@ fun KokonutAvatarPicker(
                         .background(if (useGlassCard) Color.White else (if (dark) Zinc100 else Zinc900))
                 )
 
-                // 3D Coin (128dp) with depth discs and perspective
+                // 3D Coin with depth discs and perspective
                 Box(
                     modifier = Modifier
-                        .size(AVATAR_COIN.dp)
+                        .size(coinSizeDp)
                         .graphicsLayer {
                             rotationY = tiltAngle
                             cameraDistance = 600f
@@ -987,7 +997,7 @@ fun KokonutAvatarPicker(
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(if (useGlassCard) 12.dp else 20.dp))
 
             // 8 Slots Toolbar + Shuffle Button
             Row(
@@ -1083,7 +1093,7 @@ fun KokonutAvatarPicker(
             }
 
             // Custom Photo Secondary Option: 40dp height full-width button
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(if (useGlassCard) 10.dp else 14.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1130,55 +1140,68 @@ fun KokonutAvatarPicker(
                 }
             }
 
-            // Display Name field: height 42, rounded 10, border zinc-200/800
-            Spacer(modifier = Modifier.height(18.dp))
+            // Display Name field + Continue CTA wrapped in BringIntoViewRequester so focusing name glides card above keyboard
+            Spacer(modifier = Modifier.height(if (useGlassCard) 12.dp else 18.dp))
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewRequester(inputBringIntoViewRequester),
+                verticalArrangement = Arrangement.spacedBy(if (useGlassCard) 12.dp else 16.dp)
             ) {
-                Text(
-                    text = "Display name",
-                    fontSize = 13.sp,
-                    fontFamily = GoogleSansFlex,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (useGlassCard) Color.White else (if (dark) Zinc100 else Zinc900)
-                )
-
-                var isFocused by remember { mutableStateOf(false) }
-                BasicTextField(
-                    value = displayName,
-                    onValueChange = { if (it.length <= 32) displayName = it },
-                    singleLine = true,
-                    cursorBrush = SolidColor(if (useGlassCard) Color.White else (if (dark) Color(0xFFE5E5E5) else Color(0xFF171717))),
-                    textStyle = TextStyle(
-                        fontSize = 14.sp,
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Display name",
+                        fontSize = 13.sp,
                         fontFamily = GoogleSansFlex,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (useGlassCard) Color.White else (if (dark) Zinc100 else Zinc900)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(
-                            width = 1.dp,
-                            color = if (useGlassCard) {
-                                if (isFocused) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.25f)
-                            } else {
-                                if (isFocused) (if (dark) Zinc500 else Zinc400) else (if (dark) Zinc800 else Zinc200)
-                            },
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        .background(
-                            if (useGlassCard) Color.White.copy(alpha = 0.10f)
-                            else (if (dark) Zinc900.copy(alpha = 0.35f) else Zinc100.copy(alpha = 0.5f))
-                        )
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                )
-            }
+                    )
 
-            // Continue CTA Button: height 44, rounded 50, glass button
-            Spacer(modifier = Modifier.height(16.dp))
+                    var isFocused by remember { mutableStateOf(false) }
+                    BasicTextField(
+                        value = displayName,
+                        onValueChange = { if (it.length <= 32) displayName = it },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        cursorBrush = SolidColor(if (useGlassCard) Color.White else (if (dark) Color(0xFFE5E5E5) else Color(0xFF171717))),
+                        textStyle = TextStyle(
+                            fontSize = 14.sp,
+                            fontFamily = GoogleSansFlex,
+                            color = if (useGlassCard) Color.White else (if (dark) Zinc100 else Zinc900)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(
+                                width = 1.dp,
+                                color = if (useGlassCard) {
+                                    if (isFocused) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.25f)
+                                } else {
+                                    if (isFocused) (if (dark) Zinc500 else Zinc400) else (if (dark) Zinc800 else Zinc200)
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .background(
+                                if (useGlassCard) Color.White.copy(alpha = 0.10f)
+                                else (if (dark) Zinc900.copy(alpha = 0.35f) else Zinc100.copy(alpha = 0.5f))
+                            )
+                            .onFocusChanged { focusState ->
+                                isFocused = focusState.isFocused
+                                if (focusState.isFocused) {
+                                    scope.launch {
+                                        delay(180L)
+                                        inputBringIntoViewRequester.bringIntoView()
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
             val isNameValid = displayName.trim().length >= AVATAR_MIN_NAME
 
             val ctaBg = if (useGlassCard) {
@@ -1239,6 +1262,7 @@ fun KokonutAvatarPicker(
                         modifier = Modifier.size(16.dp)
                     )
                 }
+            }
             }
         }
     }

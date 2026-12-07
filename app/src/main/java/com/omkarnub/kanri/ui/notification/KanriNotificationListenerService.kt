@@ -221,6 +221,7 @@ class KanriNotificationListenerService : NotificationListenerService() {
                                     putExtra(InstantPopupService.EXTRA_COUNTERPARTY, counterparty)
                                     putExtra(InstantPopupService.EXTRA_BANK, result.entity.bank)
                                     putExtra(InstantPopupService.EXTRA_SOURCE_TYPE, result.entity.sourceType)
+                                    putExtra(InstantPopupService.EXTRA_ACCOUNT_ID, result.entity.accountId ?: -1L)
                                 }
                                 applicationContext.startForegroundService(popupIntent)
                             } catch (fgsEx: Exception) {
@@ -246,6 +247,11 @@ class KanriNotificationListenerService : NotificationListenerService() {
                                 sourceType = result.entity.sourceType
                             )
                         }
+                        result.newlyDiscoveredAccount?.let { pendingAcc ->
+                            runCatching {
+                                com.omkarnub.kanri.data.wallet.BankAccountDiscoveryNotifier.notifyNewAccountDetected(applicationContext, pendingAcc)
+                            }
+                        }
                         KanriWidgetsUpdater.updateAllWidgets(applicationContext)
                     }
                     is DeduplicationResult.Enriched -> {
@@ -259,6 +265,11 @@ class KanriNotificationListenerService : NotificationListenerService() {
                             counterparty = result.updatedCounterparty,
                             existingId = result.id
                         )
+                        result.newlyDiscoveredAccount?.let { pendingAcc ->
+                            runCatching {
+                                com.omkarnub.kanri.data.wallet.BankAccountDiscoveryNotifier.notifyNewAccountDetected(applicationContext, pendingAcc)
+                            }
+                        }
                         KanriWidgetsUpdater.updateAllWidgets(applicationContext)
                     }
                     is DeduplicationResult.SkippedDuplicate -> {

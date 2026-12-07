@@ -1,5 +1,7 @@
 package com.omkarnub.kanri.data.parser
 
+import com.omkarnub.kanri.data.db.BankAccountDao
+import com.omkarnub.kanri.data.db.BankAccountEntity
 import com.omkarnub.kanri.data.db.CategoryDao
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.data.db.CategorySpendAggregate
@@ -157,6 +159,85 @@ class DeduplicationLogicTest {
                 transactions[idx] = transactions[idx].copy(wallet = wallet, transferToWallet = transferToWallet)
             }
         }
+        override suspend fun updateAccountAndWallet(id: Long, wallet: String, accountId: Long?, bank: String?) {
+            val idx = transactions.indexOfFirst { it.id == id }
+            if (idx != -1) {
+                transactions[idx] = transactions[idx].copy(wallet = wallet, accountId = accountId, bank = bank)
+            }
+        }
+        override suspend fun enrichAccountIdIfEmpty(id: Long, accountId: Long) {
+            val idx = transactions.indexOfFirst { it.id == id }
+            if (idx != -1 && transactions[idx].accountId == null) {
+                transactions[idx] = transactions[idx].copy(accountId = accountId)
+            }
+        }
+        override suspend fun relinkUnassignedBankTransactions(bankName: String, accountId: Long) {
+            transactions.forEachIndexed { idx, tx ->
+                if (tx.accountId == null && tx.wallet == "ONLINE" && tx.bank.equals(bankName, ignoreCase = true)) {
+                    transactions[idx] = tx.copy(accountId = accountId)
+                }
+            }
+        }
+    }
+
+    private class FakeBankAccountDao : BankAccountDao {
+        val accounts = mutableListOf<BankAccountEntity>()
+        private var nextId = 1L
+
+        override suspend fun insert(account: BankAccountEntity): Long {
+            val exists = accounts.any {
+                it.bankName.equals(account.bankName, ignoreCase = true) && it.accountMask == account.accountMask
+            }
+            if (exists) return -1L
+            val id = if (account.id == 0L) nextId++ else account.id
+            accounts.add(account.copy(id = id))
+            return id
+        }
+
+        override suspend fun insertAll(accounts: List<BankAccountEntity>) { accounts.forEach { insert(it) } }
+        override suspend fun update(account: BankAccountEntity) {
+            val idx = accounts.indexOfFirst { it.id == account.id }
+            if (idx != -1) accounts[idx] = account
+        }
+        override suspend fun delete(account: BankAccountEntity) { accounts.removeAll { it.id == account.id } }
+        override fun observeConfirmedAccounts(): Flow<List<BankAccountEntity>> = emptyFlow()
+        override fun observePendingAccounts(): Flow<List<BankAccountEntity>> = emptyFlow()
+        override suspend fun getConfirmedAccountsSync(): List<BankAccountEntity> =
+            accounts.filter { it.isConfirmed && !it.isArchived && !it.isIgnored }
+        override suspend fun getAllAccountsSync(): List<BankAccountEntity> = accounts.toList()
+        override suspend fun getConfirmedCount(): Int =
+            accounts.count { it.isConfirmed && !it.isArchived && !it.isIgnored }
+        override suspend fun findByBankAndMask(bankName: String, accountMask: String): BankAccountEntity? =
+            accounts.firstOrNull { it.bankName.equals(bankName.trim(), ignoreCase = true) && it.accountMask == accountMask.trim() }
+        override suspend fun findAllByBankName(bankName: String): List<BankAccountEntity> =
+            accounts.filter { it.bankName.equals(bankName.trim(), ignoreCase = true) }
+        override suspend fun getById(id: Long): BankAccountEntity? = accounts.firstOrNull { it.id == id }
+        override suspend fun confirmAccount(id: Long) {
+            val idx = accounts.indexOfFirst { it.id == id }
+            if (idx != -1) accounts[idx] = accounts[idx].copy(isConfirmed = true, isIgnored = false)
+        }
+        override suspend fun updateOpeningBalance(id: Long, openingBalance: Double) {}
+        override suspend fun archiveAccount(id: Long) {}
+        override suspend fun ignoreAccount(id: Long) {
+            val idx = accounts.indexOfFirst { it.id == id }
+            if (idx != -1) accounts[idx] = accounts[idx].copy(isIgnored = true)
+        }
+        override suspend fun deleteById(id: Long) { accounts.removeAll { it.id == id } }
+        override suspend fun clearDefaultFlags() { accounts.replaceAll { it.copy(isDefault = false) } }
+        override suspend fun setDefaultAccount(id: Long) {
+            val idx = accounts.indexOfFirst { it.id == id }
+            if (idx != -1) accounts[idx] = accounts[idx].copy(isDefault = true)
+        }
+        override suspend fun updateAccountDetails(id: Long, nickname: String?, accountMask: String) {}
+        override suspend fun updateAccountMask(id: Long, accountMask: String) {
+            val idx = accounts.indexOfFirst { it.id == id }
+            if (idx != -1) accounts[idx] = accounts[idx].copy(accountMask = accountMask)
+        }
+        override suspend fun updateAliasMasks(id: Long, aliasMasks: String) {
+            val idx = accounts.indexOfFirst { it.id == id }
+            if (idx != -1) accounts[idx] = accounts[idx].copy(aliasMasks = aliasMasks)
+        }
+        override suspend fun deleteAll() { accounts.clear() }
     }
 
     private class FakeCategoryDao : CategoryDao {
@@ -414,5 +495,91 @@ class DeduplicationLogicTest {
 
         // 10,000 + 1,500 = 11,500 (duplicate 1,500 row strictly ignored)
         assertEquals(11500.0, balance, 0.001)
+    }
+
+    @Test
+    fun testNotificationFirst_ThenBankSmsWithin5Min_BackfillsAccountIdViaResolver() = runBlocking {
+        val dao = FakeTransactionDao()
+        val categoryDao = FakeCategoryDao()
+        val bankDao = FakeBankAccountDao()
+        val baseTime = 1700000000000L
+
+        // 1. Google Pay notification arrives first -> must NOT create a bogus "Google Pay" bank account
+        val notifTx = ParsedTransaction(
+            type = TransactionType.CREDIT,
+            amount = 750.0,
+            sourceType = SourceType.UPI,
+            counterparty = "Asha Verma",
+            bank = "Google Pay",
+            refNo = null,
+            account = null,
+            rawText = "Asha Verma sent you ₹750",
+            timestamp = baseTime
+        )
+        val res1 = NotificationDeduplicationHelper.processIncomingTransaction(
+            dao = dao,
+            categoryDao = categoryDao,
+            parsed = notifTx,
+            bankAccountDao = bankDao
+        )
+        assertTrue(res1 is DeduplicationResult.Inserted)
+        assertTrue("Google Pay notification must not auto-create a bank account", bankDao.accounts.isEmpty())
+        assertEquals(null, dao.transactions[0].accountId)
+
+        // 2. Bank of Baroda SMS arrives 20 seconds later -> enriches bank, refNo, rawSms, and backfills accountId
+        val smsTx = ParsedTransaction(
+            type = TransactionType.CREDIT,
+            amount = 750.0,
+            sourceType = SourceType.UPI,
+            counterparty = "UPI",
+            bank = "Bank of Baroda",
+            refNo = "628383921999",
+            account = "••4567",
+            rawText = "Rs.750.00 Cr. to A/C XXXXXX4567 Ref:628383921999. AvlBal:Rs.5,250.00",
+            timestamp = baseTime + 20_000L,
+            balance = 5250.0
+        )
+        val res2 = NotificationDeduplicationHelper.processIncomingTransaction(
+            dao = dao,
+            categoryDao = categoryDao,
+            parsed = smsTx,
+            bankAccountDao = bankDao
+        )
+        assertTrue(res2 is DeduplicationResult.Enriched)
+        assertEquals(null, (res2 as DeduplicationResult.Enriched).newlyDiscoveredAccount)
+        assertEquals(1, bankDao.accounts.size)
+        assertEquals("Bank of Baroda", bankDao.accounts[0].bankName)
+        assertEquals("••4567", bankDao.accounts[0].accountMask)
+        assertEquals(bankDao.accounts[0].id, dao.transactions[0].accountId)
+        assertEquals("Bank of Baroda", dao.transactions[0].bank)
+
+        // 3. Another GPay notification followed by a NEW bank (HDFC ••8899) triggers PendingDiscovery on enrich
+        val notifTx2 = ParsedTransaction(
+            type = TransactionType.CREDIT,
+            amount = 1200.0,
+            sourceType = SourceType.UPI,
+            counterparty = "Karan",
+            bank = "Google Pay",
+            refNo = null,
+            account = null,
+            rawText = "Karan sent you ₹1,200",
+            timestamp = baseTime + 100_000L
+        )
+        NotificationDeduplicationHelper.processIncomingTransaction(dao, categoryDao, notifTx2, bankAccountDao = bankDao)
+        val smsTx2 = ParsedTransaction(
+            type = TransactionType.CREDIT,
+            amount = 1200.0,
+            sourceType = SourceType.UPI,
+            counterparty = "UPI",
+            bank = "HDFC Bank",
+            refNo = "433912345678",
+            account = "••8899",
+            rawText = "Rs.1,200.00 credited to HDFC Bank A/c XX8899 Ref 433912345678",
+            timestamp = baseTime + 115_000L
+        )
+        val res4 = NotificationDeduplicationHelper.processIncomingTransaction(dao, categoryDao, smsTx2, bankAccountDao = bankDao)
+        assertTrue(res4 is DeduplicationResult.Enriched)
+        val pending = (res4 as DeduplicationResult.Enriched).newlyDiscoveredAccount
+        assertTrue(pending != null && pending.bankName == "HDFC Bank" && pending.accountMask == "••8899" && !pending.isConfirmed)
     }
 }

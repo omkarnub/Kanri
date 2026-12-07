@@ -204,6 +204,26 @@ object BackupJsonParser {
         }
         root.put("savingsGoalContributions", contribArray)
 
+        // Bank Accounts
+        val bankAccountArray = JSONArray()
+        payload.bankAccounts.forEach { acc ->
+            val obj = JSONObject()
+            obj.put("id", acc.id)
+            obj.put("bankName", acc.bankName)
+            obj.put("accountMask", acc.accountMask)
+            obj.put("nickname", acc.nickname ?: JSONObject.NULL)
+            obj.put("openingBalance", acc.openingBalance)
+            obj.put("openingTimestamp", acc.openingTimestamp)
+            obj.put("isDefault", acc.isDefault)
+            obj.put("colorHex", acc.colorHex)
+            obj.put("isArchived", acc.isArchived)
+            obj.put("isConfirmed", acc.isConfirmed)
+            obj.put("aliasMasks", acc.aliasMasks)
+            obj.put("isIgnored", acc.isIgnored)
+            bankAccountArray.put(obj)
+        }
+        root.put("bankAccounts", bankAccountArray)
+
         return root.toString(2)
     }
 
@@ -259,7 +279,9 @@ object BackupJsonParser {
                     isManualEntry = obj.optBoolean("isManualEntry", false),
                     notes = if (obj.isNull("notes")) null else obj.getString("notes"),
                     wallet = wallet,
-                    transferToWallet = transferToWallet
+                    transferToWallet = transferToWallet,
+                    accountId = if (!obj.has("accountId") || obj.isNull("accountId")) null else obj.getLong("accountId"),
+                    transferToAccountId = if (!obj.has("transferToAccountId") || obj.isNull("transferToAccountId")) null else obj.getLong("transferToAccountId")
                 )
             )
         }
@@ -415,6 +437,29 @@ object BackupJsonParser {
             )
         }
 
+        // Parse bank accounts
+        val bankAccountList = mutableListOf<BankAccountEntity>()
+        val bankAccountArray = root.optJSONArray("bankAccounts") ?: JSONArray()
+        for (i in 0 until bankAccountArray.length()) {
+            val obj = bankAccountArray.getJSONObject(i)
+            bankAccountList.add(
+                BankAccountEntity(
+                    id = obj.optLong("id", 0),
+                    bankName = obj.getString("bankName"),
+                    accountMask = obj.optString("accountMask", ""),
+                    nickname = if (!obj.has("nickname") || obj.isNull("nickname")) null else obj.getString("nickname"),
+                    openingBalance = obj.optDouble("openingBalance", 0.0),
+                    openingTimestamp = obj.optLong("openingTimestamp", System.currentTimeMillis()),
+                    isDefault = obj.optBoolean("isDefault", false),
+                    colorHex = obj.optString("colorHex", "#3B82F6"),
+                    isArchived = obj.optBoolean("isArchived", false),
+                    isConfirmed = obj.optBoolean("isConfirmed", true),
+                    aliasMasks = obj.optString("aliasMasks", ""),
+                    isIgnored = obj.optBoolean("isIgnored", false)
+                )
+            )
+        }
+
         return BackupPayload(
             version = version,
             createdAt = createdAt,
@@ -428,7 +473,8 @@ object BackupJsonParser {
             walletBalances = walletList,
             recurringPayments = recurringList,
             savingsGoals = goalList,
-            savingsGoalContributions = contributionList
+            savingsGoalContributions = contributionList,
+            bankAccounts = bankAccountList
         )
     }
 }

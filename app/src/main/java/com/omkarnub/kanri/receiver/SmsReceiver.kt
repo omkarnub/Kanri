@@ -141,6 +141,7 @@ class SmsReceiver : BroadcastReceiver() {
                                                 putExtra(InstantPopupService.EXTRA_BANK, entity.bank)
                                                 putExtra(InstantPopupService.EXTRA_SOURCE_TYPE, entity.sourceType)
                                                 putExtra(InstantPopupService.EXTRA_RAW_SMS, entity.rawSms)
+                                                putExtra(InstantPopupService.EXTRA_ACCOUNT_ID, entity.accountId ?: -1L)
                                             }
                                             appContext.startForegroundService(serviceIntent)
                                         } catch (fgsEx: Exception) {
@@ -193,6 +194,11 @@ class SmsReceiver : BroadcastReceiver() {
                                     counterparty = result.updatedCounterparty,
                                     existingId = result.id
                                 )
+                                result.newlyDiscoveredAccount?.let { pendingAcc ->
+                                    runCatching {
+                                        com.omkarnub.kanri.data.wallet.BankAccountDiscoveryNotifier.notifyNewAccountDetected(appContext, pendingAcc)
+                                    }
+                                }
                                 shouldUpdateWidgets = true
                             }
                             is DeduplicationResult.SkippedDuplicate -> {

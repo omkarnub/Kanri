@@ -84,7 +84,10 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import com.omkarnub.kanri.data.db.BankAccountEntity
 import com.omkarnub.kanri.data.db.CategoryEntity
+import com.omkarnub.kanri.ui.common.BankLogoIcon
 import com.omkarnub.kanri.ui.common.CategoryIcon
 import com.omkarnub.kanri.ui.common.RollingText
 import com.omkarnub.kanri.ui.common.kokonut.KokonutSlideToConfirm
@@ -121,14 +124,17 @@ fun InstantPopupCard(
     bank: String?,
     sourceType: String,
     categories: List<CategoryEntity>,
-    onDone: suspend (categoryId: Long?, note: String) -> Unit,
+    onDone: suspend (categoryId: Long?, note: String, selectedWallet: String, selectedAccountId: Long?) -> Unit,
     onSplitBill: () -> Unit,
     onOpenInApp: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     initialCategoryId: Long? = null,
     initialNote: String = "",
-    currentBalance: Double? = null
+    currentBalance: Double? = null,
+    bankAccounts: List<BankAccountEntity> = emptyList(),
+    initialAccountId: Long? = null,
+    initialWallet: String = "ONLINE"
 ) {
     ThemedInstantPopupCardContent(
         amount = amount,
@@ -140,6 +146,9 @@ fun InstantPopupCard(
         initialCategoryId = initialCategoryId,
         initialNote = initialNote,
         currentBalance = currentBalance,
+        bankAccounts = bankAccounts,
+        initialAccountId = initialAccountId,
+        initialWallet = initialWallet,
         onDone = onDone,
         onSplitBill = onSplitBill,
         onDismiss = onDismiss,
@@ -158,7 +167,10 @@ private fun ThemedInstantPopupCardContent(
     initialCategoryId: Long?,
     initialNote: String,
     currentBalance: Double?,
-    onDone: suspend (categoryId: Long?, note: String) -> Unit,
+    bankAccounts: List<BankAccountEntity>,
+    initialAccountId: Long?,
+    initialWallet: String,
+    onDone: suspend (categoryId: Long?, note: String, selectedWallet: String, selectedAccountId: Long?) -> Unit,
     onSplitBill: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -201,17 +213,29 @@ private fun ThemedInstantPopupCardContent(
 
     // Dynamic semantic styling per theme
     val amountColor = if (isDebit) Color(0xFFE54D2E) else Color(0xFF30A46C)
-    val dimGrey = if (isLight) Color(0xFF76777A) else Color(0xFF8E8E93)
+    val dimGrey = when {
+        isLight -> Color(0xFF76777A)
+        isGlass -> Color.White.copy(alpha = 0.68f)
+        else -> Color(0xFF8E8E93)
+    }
     val primaryTextColor = if (isLight) Color(0xFF161616) else Color.White
     val secondaryTextColor = if (isLight) Color(0xFF6B685F) else Color.White.copy(alpha = 0.65f)
 
-    val pillUnselectedBg = if (isLight) Color(0xFFF2F0E8) else Color.White.copy(alpha = 0.08f)
+    val pillUnselectedBg = when {
+        isLight -> Color(0xFFF2F0E8)
+        isGlass -> Color.White.copy(alpha = 0.14f)
+        else -> Color.White.copy(alpha = 0.08f)
+    }
     val pillUnselectedText = if (isLight) Color(0xFF161616) else Color.White
     val pillSelectedBg = if (isLight) Color(0xFF161616) else Color.White
     val pillSelectedText = if (isLight) Color(0xFFFAF9F5) else Color(0xFF0F1018)
 
-    val inputBg = if (isLight) Color(0xFFF2F0E8) else Color.White.copy(alpha = 0.08f)
-    val inputPlaceholder = if (isLight) Color(0xFF8A8880) else Color.White.copy(alpha = 0.40f)
+    val inputBg = when {
+        isLight -> Color(0xFFF2F0E8)
+        isGlass -> Color.White.copy(alpha = 0.13f)
+        else -> Color.White.copy(alpha = 0.08f)
+    }
+    val inputPlaceholder = if (isLight) Color(0xFF8A8880) else Color.White.copy(alpha = 0.48f)
 
     val walletPrefs = remember { com.omkarnub.kanri.data.wallet.WalletPreferences.getInstance(context) }
     val isWalletConfigured = walletPrefs.isWalletSetupCompleted
@@ -219,6 +243,8 @@ private fun ThemedInstantPopupCardContent(
     val isAtmTransfer = isDebit && sourceType.equals("ATM", ignoreCase = true) && atmMode == com.omkarnub.kanri.data.wallet.AtmWithdrawalMode.TRANSFER
 
     var selectedCategoryId by remember(initialCategoryId) { mutableStateOf(initialCategoryId) }
+    var selectedAccountId by remember(initialAccountId) { mutableStateOf(initialAccountId) }
+    var selectedWallet by remember(initialWallet) { mutableStateOf(initialWallet.uppercase()) }
     var noteText by remember(initialNote) { mutableStateOf(initialNote) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
@@ -364,21 +390,30 @@ private fun ThemedInstantPopupCardContent(
     val cardModifier = when {
         isGlass -> baseModifier
             .clip(cardShape)
-            .background(Color(0xFF14161D).copy(alpha = if (crossWindowBlurOk) 0.62f else 0.90f))
+            .background(Color(0xFF161A24).copy(alpha = if (crossWindowBlurOk) 0.42f else 0.84f))
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.04f)
+                        Color.White.copy(alpha = 0.26f),
+                        Color.White.copy(alpha = 0.11f),
+                        Color.White.copy(alpha = 0.18f)
+                    )
+                )
+            )
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.14f),
+                        Color.Transparent
                     )
                 )
             )
             .border(
-                width = 1.dp,
+                width = 1.25.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.48f),
-                        Color.White.copy(alpha = 0.12f)
+                        Color.White.copy(alpha = 0.64f),
+                        Color.White.copy(alpha = 0.22f)
                     )
                 ),
                 shape = cardShape
@@ -418,16 +453,16 @@ private fun ThemedInstantPopupCardContent(
         }
     ) {
         if (isGlass) {
-            // Specular inner highlight rim along the top
+            // Crisp frosted specular highlight rim along the top edge
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(1.5.dp)
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.50f),
+                                Color.White.copy(alpha = 0.72f),
                                 Color.Transparent
                             )
                         )
@@ -561,6 +596,135 @@ private fun ThemedInstantPopupCardContent(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            // Account Selection Pills: auto-selects detected bank account while allowing instant override
+            if (!isAtmTransfer && bankAccounts.isNotEmpty()) {
+                val orderedAccounts = remember(bankAccounts, selectedAccountId) {
+                    if (selectedAccountId != null) {
+                        val sel = bankAccounts.filter { it.id == selectedAccountId }
+                        val rest = bankAccounts.filter { it.id != selectedAccountId }
+                        sel + rest
+                    } else {
+                        bankAccounts
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = if (isDebit) "Paid from" else "Credited to",
+                        fontFamily = GoogleSansFlex,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = dimGrey,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        orderedAccounts.forEach { acc ->
+                            val isSelected = selectedWallet == "ONLINE" && selectedAccountId == acc.id
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isSelected) pillSelectedBg else pillUnselectedBg,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .then(
+                                        if (isGlass && !isSelected) {
+                                            Modifier.border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(50))
+                                        } else Modifier
+                                    )
+                                    .clickable {
+                                        haptics.click()
+                                        selectedWallet = "ONLINE"
+                                        selectedAccountId = acc.id
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = pillSelectedText,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                    BankLogoIcon(
+                                        bankName = acc.bankName,
+                                        size = 14.dp
+                                    )
+                                    Text(
+                                        text = acc.displayLabel,
+                                        fontFamily = GoogleSansFlex,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) pillSelectedText else pillUnselectedText,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        // Cash fallback pill
+                        val isCashSelected = selectedWallet == "CASH"
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isCashSelected) pillSelectedBg else pillUnselectedBg,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .then(
+                                    if (isGlass && !isCashSelected) {
+                                        Modifier.border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(50))
+                                    } else Modifier
+                                )
+                                .clickable {
+                                    haptics.click()
+                                    selectedWallet = "CASH"
+                                    selectedAccountId = null
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (isCashSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = pillSelectedText,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.AccountBalanceWallet,
+                                    contentDescription = null,
+                                    tint = if (isCashSelected) pillSelectedText else pillUnselectedText,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Cash",
+                                    fontFamily = GoogleSansFlex,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isCashSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isCashSelected) pillSelectedText else pillUnselectedText,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
 
             // Category Section: Plain text dim hyperlink search button above top 5 pills, aligned LEFT
             if (!isAtmTransfer) {
@@ -794,7 +958,12 @@ private fun ThemedInstantPopupCardContent(
                 doneLabel = if (isDebit) "Expense saved!" else "Income added!",
                 confirmationType = if (isDebit) SlideConfirmationType.EXPENSE else SlideConfirmationType.INCOME,
                 onConfirm = {
-                    onDone(selectedCategoryId, noteText)
+                    onDone(
+                        selectedCategoryId,
+                        noteText,
+                        selectedWallet,
+                        if (selectedWallet == "ONLINE") selectedAccountId else null
+                    )
                 },
                 onSuccessComplete = {
                     showBalanceView = true
@@ -822,11 +991,28 @@ private fun ThemedInstantPopupCardContent(
             }
         }
     } else {
+        val effectiveBrandTitle = when {
+            selectedWallet == "CASH" -> "Cash"
+            selectedAccountId != null -> {
+                val chosenAcc = bankAccounts.firstOrNull { it.id == selectedAccountId }
+                if (chosenAcc != null) {
+                    BrandFormatter.formatBrandTag(
+                        bank = chosenAcc.bankName,
+                        sourceType = sourceType,
+                        isWalletConfigured = isWalletConfigured,
+                        isAtmTransfer = false
+                    ).title
+                } else {
+                    brandTag.title
+                }
+            }
+            else -> brandTag.title
+        }
         CurrentBalanceContent(
             balance = currentBalance,
             amount = amount,
             isDebit = isDebit,
-            brandTitle = brandTag.title,
+            brandTitle = effectiveBrandTitle,
             dimGrey = dimGrey,
             primaryTextColor = primaryTextColor,
             secondaryTextColor = secondaryTextColor,
@@ -957,7 +1143,7 @@ private fun GlassInstantPopupDebitPreview() {
         sourceType = "UPI",
         categories = sampleCategories,
         initialCategoryId = 1L,
-        onDone = { _, _ -> },
+        onDone = { _, _, _, _ -> },
         onSplitBill = {},
         onOpenInApp = {},
         onDismiss = {}

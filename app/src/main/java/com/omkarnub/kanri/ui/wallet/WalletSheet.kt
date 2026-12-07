@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,7 +70,7 @@ import com.omkarnub.kanri.util.rememberKanriHaptics
 /**
  * Frosted Glass Bottom Sheet for Wallets & Balances.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WalletSheet(
     balances: WalletBalances,
@@ -292,6 +294,9 @@ fun WalletSheet(
             // Pending Bank Account Discovery Banner (when a new account is detected in SMS)
             if (pendingAccounts.isNotEmpty()) {
                 pendingAccounts.forEach { pending ->
+                    val sameBankExisting = confirmedAccounts.firstOrNull {
+                        it.bankName.equals(pending.bankName, ignoreCase = true)
+                    }
                     KanriGlassCard(
                         level = GlassLevel.Flat,
                         shape = RoundedCornerShape(14.dp),
@@ -299,33 +304,69 @@ fun WalletSheet(
                             .fillMaxWidth()
                             .padding(bottom = 8.dp)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            BankLogoIcon(bankName = pending.bankName, size = 32.dp)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "New account detected",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = pending.displayLabel,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BankLogoIcon(bankName = pending.bankName, size = 32.dp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "New account detected",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = pending.displayLabel,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                verticalArrangement = Arrangement.Center
+                            ) {
                                 TextButton(onClick = {
-                                    scope.launch(Dispatchers.IO) { db.bankAccountDao().deleteById(pending.id) }
+                                    scope.launch(Dispatchers.IO) {
+                                        db.bankAccountDao().ignoreAccount(pending.id)
+                                    }
                                 }) { Text("Dismiss") }
+                                if (sameBankExisting != null) {
+                                    TextButton(onClick = {
+                                        scope.launch(Dispatchers.IO) {
+                                            com.omkarnub.kanri.data.wallet.BankAccountResolver.mergePendingIntoExisting(
+                                                bankAccountDao = db.bankAccountDao(),
+                                                transactionDao = db.transactionDao(),
+                                                pending = pending,
+                                                target = sameBankExisting
+                                            )
+                                            runCatching { com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context) }
+                                        }
+                                    }) {
+                                        Text(
+                                            text = "Same as ${sameBankExisting.displayLabel}",
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                                 TextButton(onClick = {
-                                    scope.launch(Dispatchers.IO) { db.bankAccountDao().confirmAccount(pending.id) }
+                                    scope.launch(Dispatchers.IO) {
+                                        com.omkarnub.kanri.data.wallet.BankAccountResolver.confirmPendingAccount(
+                                            bankAccountDao = db.bankAccountDao(),
+                                            transactionDao = db.transactionDao(),
+                                            pending = pending
+                                        )
+                                        runCatching { com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context) }
+                                    }
                                 }) { Text("Add") }
                             }
                         }
@@ -708,19 +749,18 @@ fun WalletSheet(
                 TextButton(
                     enabled = bankNameInput.isNotBlank(),
                     onClick = {
-                        val mask = if (maskInput.isNotBlank()) "••$maskInput" else ""
                         val opening = openingInput.toDoubleOrNull() ?: 0.0
+                        val rawName = bankNameInput.trim()
+                        val rawDigits = maskInput.trim()
                         scope.launch(Dispatchers.IO) {
-                            val isFirst = db.bankAccountDao().getConfirmedCount() == 0
-                            db.bankAccountDao().insert(
-                                BankAccountEntity(
-                                    bankName = bankNameInput.trim(),
-                                    accountMask = mask,
-                                    openingBalance = opening,
-                                    isDefault = isFirst,
-                                    isConfirmed = true
-                                )
+                            com.omkarnub.kanri.data.wallet.BankAccountResolver.addOrMergeManualAccount(
+                                bankAccountDao = db.bankAccountDao(),
+                                transactionDao = db.transactionDao(),
+                                rawBankName = rawName,
+                                rawLast4Digits = rawDigits,
+                                openingBalance = opening
                             )
+                            runCatching { com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(context) }
                         }
                         showAddBankAccountDialog = false
                     }

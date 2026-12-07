@@ -711,10 +711,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         notes: String?,
         timestamp: Long,
         wallet: String? = null,
-        transferToWallet: String? = null
+        transferToWallet: String? = null,
+        accountId: Long? = null,
+        updateAccountId: Boolean = false
     ) {
         viewModelScope.launch {
             val existing = transactionDao.getTransactionById(transactionId) ?: return@launch
+            val finalWallet = wallet ?: existing.wallet
+            val finalAccountId = when {
+                finalWallet != "ONLINE" -> null
+                updateAccountId -> accountId
+                else -> existing.accountId
+            }
             val updated = existing.copy(
                 amount = amount,
                 type = type.uppercase(Locale.ROOT),
@@ -726,8 +734,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 refNo = refNo?.trim(),
                 notes = notes?.trim(),
                 timestamp = timestamp,
-                wallet = wallet ?: existing.wallet,
-                transferToWallet = transferToWallet ?: existing.transferToWallet
+                wallet = finalWallet,
+                transferToWallet = transferToWallet ?: existing.transferToWallet,
+                accountId = finalAccountId
             )
             transactionDao.insert(updated)
 

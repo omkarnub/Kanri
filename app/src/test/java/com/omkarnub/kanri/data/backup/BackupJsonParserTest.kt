@@ -362,4 +362,139 @@ class BackupJsonParserTest {
         assertEquals("Monthly stash", contrib.note)
         assertNull(contrib.sourceTransactionId)
     }
+
+    @Test
+    fun testBankAccountsAndAccountIdsRoundTripAndLegacyTolerance() {
+        val payload = BackupPayload(
+            transactions = listOf(
+                TransactionEntity(
+                    id = 10L,
+                    type = "DEBIT",
+                    amount = 750.0,
+                    sourceType = "UPI",
+                    counterparty = "Swiggy",
+                    bank = "Bank of Baroda",
+                    wallet = "ONLINE",
+                    accountId = 3L,
+                    transferToAccountId = null,
+                    timestamp = 1726500000000L
+                ),
+                TransactionEntity(
+                    id = 11L,
+                    type = "DEBIT",
+                    amount = 2000.0,
+                    sourceType = "WALLET_TRANSFER",
+                    counterparty = "Transfer",
+                    wallet = "ONLINE",
+                    transferToWallet = "ONLINE",
+                    accountId = 3L,
+                    transferToAccountId = 4L,
+                    timestamp = 1726505000000L
+                )
+            ),
+            categories = emptyList(),
+            budgets = emptyList(),
+            lendingRecords = emptyList(),
+            counterpartyMappings = emptyList(),
+            bankAccounts = listOf(
+                com.omkarnub.kanri.data.db.BankAccountEntity(
+                    id = 3L,
+                    bankName = "Bank of Baroda",
+                    accountMask = "••4567",
+                    nickname = "bob",
+                    openingBalance = 12500.50,
+                    openingTimestamp = 1726400000000L,
+                    isDefault = true,
+                    colorHex = "#F97316",
+                    isArchived = false,
+                    isConfirmed = true,
+                    aliasMasks = "••567,••9876",
+                    isIgnored = false
+                ),
+                com.omkarnub.kanri.data.db.BankAccountEntity(
+                    id = 4L,
+                    bankName = "HDFC Bank",
+                    accountMask = "••8899",
+                    nickname = null,
+                    openingBalance = 0.0,
+                    openingTimestamp = 1726400000000L,
+                    isDefault = false,
+                    colorHex = "#3B82F6",
+                    isArchived = false,
+                    isConfirmed = false,
+                    aliasMasks = "",
+                    isIgnored = true
+                )
+            )
+        )
+
+        val json = BackupJsonParser.toJson(payload)
+        assertTrue(json.contains("bankAccounts"))
+        assertTrue(json.contains("aliasMasks"))
+        assertTrue(json.contains("isIgnored"))
+        assertTrue(json.contains("accountId"))
+        assertTrue(json.contains("transferToAccountId"))
+
+        val restored = BackupJsonParser.fromJson(json)
+        assertEquals(2, restored.transactions.size)
+        assertEquals(3L, restored.transactions[0].accountId)
+        assertNull(restored.transactions[0].transferToAccountId)
+        assertEquals(3L, restored.transactions[1].accountId)
+        assertEquals(4L, restored.transactions[1].transferToAccountId)
+
+        assertEquals(2, restored.bankAccounts.size)
+        val acc1 = restored.bankAccounts[0]
+        assertEquals(3L, acc1.id)
+        assertEquals("Bank of Baroda", acc1.bankName)
+        assertEquals("••4567", acc1.accountMask)
+        assertEquals("bob", acc1.nickname)
+        assertEquals(12500.50, acc1.openingBalance, 0.001)
+        assertTrue(acc1.isDefault)
+        assertTrue(acc1.isConfirmed)
+        assertEquals("••567,••9876", acc1.aliasMasks)
+        assertEquals(false, acc1.isIgnored)
+
+        val acc2 = restored.bankAccounts[1]
+        assertEquals(4L, acc2.id)
+        assertEquals("HDFC Bank", acc2.bankName)
+        assertEquals(false, acc2.isConfirmed)
+        assertTrue(acc2.isIgnored)
+
+        // Older backup that has bankAccounts without aliasMasks/isIgnored and transactions without accountId
+        val v15Json = """
+            {
+                "version": 3,
+                "createdAt": 1726560000000,
+                "appVersion": "1.4.2",
+                "transactions": [
+                    {
+                        "id": 1,
+                        "type": "DEBIT",
+                        "amount": 100.0,
+                        "sourceType": "UPI",
+                        "timestamp": 1726500000000
+                    }
+                ],
+                "categories": [],
+                "budgets": [],
+                "lendingRecords": [],
+                "counterpartyMappings": [],
+                "bankAccounts": [
+                    {
+                        "id": 1,
+                        "bankName": "FamPay",
+                        "accountMask": "••1122"
+                    }
+                ]
+            }
+        """.trimIndent()
+        val restoredLegacy = BackupJsonParser.fromJson(v15Json)
+        assertNull(restoredLegacy.transactions[0].accountId)
+        assertNull(restoredLegacy.transactions[0].transferToAccountId)
+        assertEquals(1, restoredLegacy.bankAccounts.size)
+        assertEquals("FamPay", restoredLegacy.bankAccounts[0].bankName)
+        assertEquals("", restoredLegacy.bankAccounts[0].aliasMasks)
+        assertEquals(false, restoredLegacy.bankAccounts[0].isIgnored)
+        assertEquals(true, restoredLegacy.bankAccounts[0].isConfirmed)
+    }
 }

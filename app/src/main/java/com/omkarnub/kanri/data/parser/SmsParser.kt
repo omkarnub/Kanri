@@ -36,7 +36,9 @@ data class ParsedTransaction(
     val isCard: Boolean = false,
     val isRefund: Boolean = false,
     val isTrustedSender: Boolean = true,
-    val sender: String = ""
+    val sender: String = "",
+    val cardMask: String? = null,
+    val isAccountFromCard: Boolean = false
 )
 
 object SmsParser {
@@ -83,7 +85,15 @@ object SmsParser {
     )
 
     private val ACCOUNT_PATTERN = Pattern.compile(
-        """(?i)\b(?:a/c|account|acct|acc|ac|card)\b(?:\s+no\.?)?(?:\s+ending\s+(?:in\s+|with\s+)?)?(?:\s+with)?[\s.*X-]*?(\d{3,6})"""
+        """(?i)\b(?:a/c|account|acct|acc|ac|card)\b(?:\s+no\.?:?)?(?:\s+ending\s+(?:in\s+|with\s+)?)?(?:\s+with)?[\s.*X\u2022-]*?(\d{3,6})"""
+    )
+
+    private val BANK_ACCOUNT_ONLY_PATTERN = Pattern.compile(
+        """(?i)\b(?:a/c|account|acct|acc|ac)\b(?:\s+no\.?:?)?(?:\s+ending\s+(?:in\s+|with\s+)?)?(?:\s+with)?[\s.*X\u2022-]*?(\d{3,6})"""
+    )
+
+    private val CARD_MASK_PATTERN = Pattern.compile(
+        """(?i)\bcard\b(?:\s+no\.?:?)?(?:\s+ending\s+(?:in\s+|with\s+)?)?(?:\s+with)?[\s.*X\u2022-]*?(\d{3,6})"""
     )
 
     private val DR_PATTERN = Pattern.compile(
@@ -184,9 +194,14 @@ object SmsParser {
         // 5. Metadata Extraction
         val sourceType = detectSourceType(trimmed)
         val isCard = sourceType == SourceType.CARD || trimmed.contains("Card", ignoreCase = true)
-        val bank = detectBank(trimmed, sender)
+        val bank = detectBank(trimmed, sender)?.let {
+            com.omkarnub.kanri.data.wallet.BankNameNormalizer.normalize(it).ifBlank { it }
+        }
         val refNo = extractRefNo(trimmed)
-        val account = extractAccount(trimmed)
+        val bankAccountOnly = extractBankAccountOnly(trimmed)
+        val cardMask = extractCardMask(trimmed)
+        val account = bankAccountOnly ?: cardMask
+        val isAccountFromCard = bankAccountOnly == null && cardMask != null
         val counterparty = extractCounterparty(trimmed, sourceType)
         val resolvedTimestamp = extractTimestamp(trimmed, timestamp)
 
@@ -207,7 +222,9 @@ object SmsParser {
             isCard = isCard,
             isRefund = isRefund,
             isTrustedSender = isTrusted,
-            sender = sender ?: ""
+            sender = sender ?: "",
+            cardMask = cardMask,
+            isAccountFromCard = isAccountFromCard
         )
     }
 
@@ -688,10 +705,22 @@ object SmsParser {
     }
 
     fun extractAccount(body: String): String? {
+        return extractMaskWithPattern(body, ACCOUNT_PATTERN)
+    }
+
+    fun extractBankAccountOnly(body: String): String? {
+        return extractMaskWithPattern(body, BANK_ACCOUNT_ONLY_PATTERN)
+    }
+
+    fun extractCardMask(body: String): String? {
+        return extractMaskWithPattern(body, CARD_MASK_PATTERN)
+    }
+
+    private fun extractMaskWithPattern(body: String, pattern: Pattern): String? {
         val bounded = if (body.length > 350) body.take(350) else body
-        val pattern = ACCOUNT_PATTERN.matcher(bounded)
-        if (pattern.find()) {
-            val digits = pattern.group(1)?.trim() ?: return null
+        val matcher = pattern.matcher(bounded)
+        if (matcher.find()) {
+            val digits = matcher.group(1)?.trim() ?: return null
             val cleanDigits = digits.filter { it.isDigit() }
             if (cleanDigits.isEmpty()) return null
             return if (cleanDigits.length >= 4) "••" + cleanDigits.takeLast(4) else "••$cleanDigits"

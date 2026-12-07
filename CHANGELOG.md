@@ -5,6 +5,36 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-08
+
+### Added
+- **7-Tier Multi-Bank Account Resolution Engine (`BankNameNormalizer.kt`, `BankAccountResolver.kt`)**:
+  - Canonical bank name & mask normalization (`"bob"` / `"BOB"` → `"Bank of Baroda"` preserving user nickname; `"fampay"` → `"FamPay"`; aligned `Paytm` / `Paytm Payments Bank`, `IDFC First Bank`, `Citi Bank`, `Standard Chartered Bank`).
+  - Smart resolution tiers: exact mask/alias match, 3-digit ↔ 4-digit suffix upgrade, blank-mask adoption on first SMS, maskless & debit-card swipe matching with single-account `alias_masks` auto-learning, TPAP wrapper guard (`Google Pay` / `PhonePe` / `Paytm` / `BHIM UPI` / `Amazon Pay`) preventing bogus account creation before Bank SMS enrichment, archived account re-add unarchiving, and `is_ignored` dismissal suppression.
+  - Separated bank account vs. card mask extraction (`SmsParser.extractBankAccountOnly`, `SmsParser.extractCardMask`) while keeping `SmsParser.extractAccount` 100% backwards-compatible.
+  - Notification-first SMS enrichment in `NotificationDeduplicationHelper` now backfills `accountId` via `BankAccountResolver` and emits `newlyDiscoveredAccount` for discovery notifications on both `SmsReceiver` and `KanriNotificationListenerService`.
+  - Pending account discovery banner in `WalletSheet` now supports **Add** (confirm + relink), **Same as \<Existing Bank\>** (merge into `alias_masks` + relink + delete pending), and **Dismiss** (`is_ignored = 1`).
+- **Room Database v16 Migration (`KanriDatabase.kt`, `BankAccountEntity.kt`, `BankAccountDao.kt`, `TransactionDao.kt`)**:
+  - Added `alias_masks` (`TEXT NOT NULL DEFAULT ''`) and `is_ignored` (`INTEGER NOT NULL DEFAULT 0`) via `MIGRATION_15_16` registered in both `getDatabase` and `migrateUnencryptedDatabaseIfPresent`.
+- **Edit Transaction Time Picker & Bank Switcher (`TransactionDetailScreen.kt`, `HomeViewModel.kt`)**:
+  - Added separate tappable **Date** and **Time** cards in `EditTransactionSheet`.
+  - Fixed DatePicker UTC midnight conversion so local date selection preserves hour/minute accurately without off-by-one timezone shifts.
+  - Added frosted `KanriGlassDialog` wrapping Material 3 `TimePicker` (respecting system 12h/24h setting) plus inline bank account chips updating `accountId` and `bank` via `HomeViewModel.updateTransaction`.
+- **Instant Popup Extra Frost & Bank Account Pills (`InstantPopupService.kt`, `InstantPopupCard.kt`)**:
+  - Enhanced Glass overlay optics with `FLAG_BLUR_BEHIND` (`blurBehindRadius`), lighter 20% window dim / 26% Glass scrim, multi-stop frosted surface gradients, specular top rim, and high-contrast Glass subtitle tint.
+  - Added confirmed bank account & **Cash** selection pills with auto-selection of the detected `accountId`, `TransactionDao.updateAccountAndWallet` persistence, post-save `currentBalance` & brand label recalculation when switching accounts or switching to Cash, and `imePadding()`.
+- **Unit Tests (`BankAccountResolverTest.kt`, `DeduplicationLogicTest.kt`, `BackupJsonParserTest.kt`, `SmsParserTest.kt`, `WalletRepositoryTest.kt`)**:
+  - Added tests covering 7-tier resolution, manual normalization & archived re-add, TPAP wrapper guard, notification-first `accountId` backfill, `MIGRATION_15_16`, `BackupData` `bankAccounts`/`accountId` round-trip and legacy tolerance, and card vs. account mask separation (348 total unit tests across 56 suites).
+
+### Fixed
+- **Onboarding Step 1 Viewport & Keyboard Handling (`OnboardingScreen.kt`, `KokonutAvatarPicker.kt`)**:
+  - Compacted Glass card proportions (`152.dp` bezel, `112.dp` coin, tighter vertical rhythm) inside a vertically scrollable `ProfileSetupStepView` so the **Continue** CTA stays unclipped on compact phones (e.g., 360×780dp).
+  - Added `imePadding()` + `BringIntoViewRequester` around the Display name field and **Continue** CTA (`@OptIn(ExperimentalFoundationApi::class)`) so focusing the name field glides both into view above the keyboard.
+- **Paytm Bank Normalization & Backup Round-Trip (`BankNameNormalizer.kt`, `BackupData.kt`)**:
+  - Preserved `"Paytm"` for Paytm UPI alerts while mapping `"paytm bank"` / `"paytm payments bank"` to `"Paytm Payments Bank"`, restoring notification-enrichment and SMS test parity.
+  - Added `bankAccounts` (`aliasMasks`, `isIgnored`) and `TransactionEntity.accountId` / `transferToAccountId` round-trip serialization with legacy JSON compatibility.
+- **Version Bump**: Bumped version to `1.5.0` (Build 85).
+
 ## [1.4.2] - 2026-12-05
 
 ### Changed

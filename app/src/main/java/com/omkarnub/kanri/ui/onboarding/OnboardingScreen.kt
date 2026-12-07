@@ -36,7 +36,10 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -566,6 +569,7 @@ fun OnboardingScreen(
                             .background(Color.Transparent)
                             .statusBarsPadding()
                             .navigationBarsPadding()
+                            .imePadding()
                             .displayCutoutPadding()
                     ) {
                         // Ultra-clean centered progress bar on setup steps 1..7; hidden on final Step 8 ("You're all set")
@@ -910,11 +914,14 @@ private fun ProfileSetupStepView(
     val initialName = remember { if (profilePrefs.userName == "Alex") "" else profilePrefs.userName }
     val initialVariant = remember { profilePrefs.avatarVariant }
 
-    Box(
+    val scrollState = rememberScrollState()
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        contentAlignment = androidx.compose.ui.BiasAlignment(0f, -0.38f)
+            .verticalScroll(scrollState)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         KokonutAvatarPicker(
             title = "Personalize your sanctuary",

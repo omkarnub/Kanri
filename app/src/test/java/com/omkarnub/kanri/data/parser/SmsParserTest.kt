@@ -617,4 +617,31 @@ class SmsParserTest {
         )
         assertEquals("HDFC Bank • UPI", tagHdfcUpi.title)
     }
+
+    @Test
+    fun testExtractBankAccountOnlyVsCardMaskSeparation() {
+        val cardOnlySms = "Alert: Rs. 500.00 spent on HDFC Debit Card XX9876 at Amazon on 14-09-26."
+        assertNull(SmsParser.extractBankAccountOnly(cardOnlySms))
+        assertEquals("••9876", SmsParser.extractCardMask(cardOnlySms))
+        assertEquals("••9876", SmsParser.extractAccount(cardOnlySms))
+
+        val parsedCard = SmsParser.parse(cardOnlySms, sender = "HDFCBK")
+        assertNotNull(parsedCard)
+        assertEquals("••9876", parsedCard!!.account)
+        assertEquals("••9876", parsedCard.cardMask)
+        assertEquals(true, parsedCard.isAccountFromCard)
+
+        val dualSms = "Rs. 750.00 debited from A/c no: XX4567 via Debit Card XX9876 at Swiggy."
+        assertEquals("••4567", SmsParser.extractBankAccountOnly(dualSms))
+        assertEquals("••9876", SmsParser.extractCardMask(dualSms))
+        assertEquals("••4567", SmsParser.extractAccount(dualSms))
+
+        val parsedDual = SmsParser.parse(dualSms, sender = "BOBTXN")
+        assertNotNull(parsedDual)
+        assertEquals("••4567", parsedDual!!.account)
+        assertEquals("••9876", parsedDual.cardMask)
+        assertEquals(false, parsedDual.isAccountFromCard)
+
+        assertEquals("••4567", SmsParser.extractBankAccountOnly("Rs 200 debited from A/c ••4567"))
+    }
 }

@@ -152,6 +152,15 @@ interface TransactionDao {
     @Query("UPDATE transactions SET wallet = :wallet, transfer_to_wallet = :transferToWallet WHERE id = :id")
     suspend fun updateWalletAndTransfer(id: Long, wallet: String, transferToWallet: String?)
 
+    @Query("UPDATE transactions SET wallet = :wallet, account_id = :accountId, bank = :bank WHERE id = :id")
+    suspend fun updateAccountAndWallet(id: Long, wallet: String, accountId: Long?, bank: String?)
+
+    @Query("UPDATE transactions SET account_id = :accountId WHERE id = :id AND account_id IS NULL")
+    suspend fun enrichAccountIdIfEmpty(id: Long, accountId: Long)
+
+    @Query("UPDATE transactions SET account_id = :accountId WHERE account_id IS NULL AND wallet = 'ONLINE' AND LOWER(TRIM(bank)) = LOWER(TRIM(:bankName))")
+    suspend fun relinkUnassignedBankTransactions(bankName: String, accountId: Long)
+
     // -------------------------------------------------------------------------
     // Additive Insights Queries (Excluding Transfers)
     // -------------------------------------------------------------------------

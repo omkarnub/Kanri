@@ -1,6 +1,6 @@
 # Transaction Details, Search & Filters Documentation
 
-Current Version: **1.19.7** (Build 74)
+Current Version: **1.5.0** (Build 85)
 
 ## 1. Overview
 This document covers the UI/UX architecture, data flow, and styling implementations for:
@@ -14,7 +14,9 @@ This document covers the UI/UX architecture, data flow, and styling implementati
 ### What it does
 - Displays the complete metadata of any expense, income, or transfer record.
 - Provides hero metrics (formatted amount, transaction type badge, payee/merchant title, exact timestamp, balance after transaction).
-- Offers quick action buttons to **Modify Details** (via `EditTransactionSheet`) and **Delete** (with confirmation dialog).
+- Offers quick action buttons to **Modify Details** (via `EditTransactionSheet`) and **Delete** (with confirmation dialog):
+  - **Date & Time Editing**: Separate tappable **Date** and **Time** cards in `EditTransactionSheet`. Date selection normalizes local calendar day into UTC midnight so local hour/minute are always preserved; tapping Time opens a frosted `KanriGlassDialog` hosting Material 3 `TimePicker` (respecting 12h/24h system setting).
+  - **Bank Account Switcher**: Inline `FilterChip` bank account selector when wallet is `ONLINE`, updating `accountId` and `bank` via `HomeViewModel.updateTransaction` and refreshing widgets.
 - Handles special transaction states:
   - Needs Review flag resolution.
   - Cash deposit / ATM withdrawal conversion to transfer.

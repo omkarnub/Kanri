@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +55,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,8 +102,10 @@ import com.omkarnub.kanri.ui.theme.IncomeGreen
 import com.omkarnub.kanri.util.CurrencyUtils
 import com.omkarnub.kanri.util.rememberKanriHaptics
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.launch
 
 /**
@@ -1049,7 +1055,7 @@ fun TransactionDetailScreen(
                     availableCategories = homeUiState.categories,
                     walletBalances = homeUiState.walletBalances,
                     onDismiss = { showEditSheet = false },
-                    onSave = { updatedAmount, updatedType, updatedTitle, updatedCatId, updatedSource, updatedBank, updatedRef, updatedNotes, updatedTimestamp, updatedWallet ->
+                    onSave = { updatedAmount, updatedType, updatedTitle, updatedCatId, updatedSource, updatedBank, updatedRef, updatedNotes, updatedTimestamp, updatedWallet, updatedAccountId ->
                         viewModel.updateTransaction(
                             transactionId = tx.id,
                             amount = updatedAmount,
@@ -1062,7 +1068,9 @@ fun TransactionDetailScreen(
                             refNo = updatedRef,
                             notes = updatedNotes,
                             timestamp = updatedTimestamp,
-                            wallet = updatedWallet
+                            wallet = updatedWallet,
+                            accountId = updatedAccountId,
+                            updateAccountId = true
                         )
                         showEditSheet = false
                         haptics.click()
@@ -1246,9 +1254,11 @@ private fun EditTransactionSheet(
         refNo: String?,
         notes: String?,
         timestamp: Long,
-        wallet: String
+        wallet: String,
+        accountId: Long?
     ) -> Unit
 ) {
+    val context = LocalContext.current
     val haptics = rememberKanriHaptics()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -1259,11 +1269,13 @@ private fun EditTransactionSheet(
     var selectedCategoryId by remember { mutableStateOf(transaction.categoryId) }
     var selectedSourceType by remember { mutableStateOf(transaction.sourceType.uppercase()) }
     var selectedWallet by remember { mutableStateOf(transaction.wallet.uppercase()) }
+    var selectedAccountId by remember { mutableStateOf(transaction.accountId) }
     var bankText by remember { mutableStateOf(transaction.bank ?: "") }
     var refNoText by remember { mutableStateOf(transaction.refNo ?: "") }
     var notesText by remember { mutableStateOf(transaction.notes ?: "") }
     var timestampMillis by remember { mutableLongStateOf(transaction.timestamp) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     val isDebit = selectedType.equals("DEBIT", ignoreCase = true)
     val sourceOptions = listOf("UPI", "CARD", "ATM", "BANK_TRANSFER", "CASH", "OTHER")
@@ -1534,6 +1546,48 @@ private fun EditTransactionSheet(
                         shape = RoundedCornerShape(10.dp)
                     )
                 }
+
+                val bankSummaries = walletBalances?.bankAccountSummaries.orEmpty()
+                if (selectedWallet == "ONLINE" && bankSummaries.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Bank Account",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        bankSummaries.forEach { acc ->
+                            val isSelected = selectedAccountId == acc.accountId
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    haptics.click()
+                                    selectedAccountId = acc.accountId
+                                    bankText = acc.bankName
+                                },
+                                leadingIcon = {
+                                    com.omkarnub.kanri.ui.common.BankLogoIcon(
+                                        bankName = acc.bankName,
+                                        size = 16.dp
+                                    )
+                                },
+                                label = { Text(acc.displayLabel, maxLines = 1) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.inverseSurface,
+                                    selectedLabelColor = MaterialTheme.colorScheme.inverseOnSurface
+                                ),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             // 6. Bank Name & Reference Number (2 columns)
@@ -1568,53 +1622,99 @@ private fun EditTransactionSheet(
                 )
             }
 
-            // 7. Date Selector
-            KanriGlassCard(
+            // 7. Date & Time Selectors (separate tappable Date and Time cards)
+            val is24Hour = remember(context) { android.text.format.DateFormat.is24HourFormat(context) }
+            val dateLabel = remember(timestampMillis) {
+                SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(timestampMillis))
+            }
+            val timeLabel = remember(timestampMillis, is24Hour) {
+                val pattern = if (is24Hour) "HH:mm" else "h:mm a"
+                SimpleDateFormat(pattern, Locale.getDefault()).format(Date(timestampMillis))
+            }
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                level = GlassLevel.Flat,
-                onClick = { showDatePicker = true }
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                KanriGlassCard(
+                    modifier = Modifier.weight(1.25f),
+                    shape = RoundedCornerShape(14.dp),
+                    level = GlassLevel.Flat,
+                    onClick = {
+                        haptics.click()
+                        showDatePicker = true
+                    }
                 ) {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
-                            contentDescription = null,
+                            contentDescription = "Edit date",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Date & Time",
+                                text = "Date",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
                             Text(
-                                text = formatDetailedDate(timestampMillis),
+                                text = dateLabel,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.SemiBold
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                }
 
-                    Text(
-                        text = "Change",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                KanriGlassCard(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    level = GlassLevel.Flat,
+                    onClick = {
+                        haptics.click()
+                        showTimePicker = true
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AccessTime,
+                            contentDescription = "Edit time",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Time",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            Text(
+                                text = timeLabel,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1657,7 +1757,8 @@ private fun EditTransactionSheet(
                         refNoText.trim().ifEmpty { null },
                         notesText.trim().ifEmpty { null },
                         timestampMillis,
-                        selectedWallet
+                        selectedWallet,
+                        if (selectedWallet == "ONLINE") selectedAccountId else null
                     )
                 },
                 modifier = Modifier
@@ -1679,10 +1780,21 @@ private fun EditTransactionSheet(
         }
     }
 
-    // Material 3 Date Picker Dialog
+    // Material 3 Date Picker Dialog (preserves existing local time of day)
     if (showDatePicker) {
+        val initialUtcDateMillis = remember(timestampMillis) {
+            val localCal = Calendar.getInstance().apply { timeInMillis = timestampMillis }
+            Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(
+                    localCal.get(Calendar.YEAR),
+                    localCal.get(Calendar.MONTH),
+                    localCal.get(Calendar.DAY_OF_MONTH)
+                )
+            }.timeInMillis
+        }
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = timestampMillis
+            initialSelectedDateMillis = initialUtcDateMillis
         )
         KanriGlassDatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -1691,7 +1803,16 @@ private fun EditTransactionSheet(
                     onClick = {
                         val selected = datePickerState.selectedDateMillis
                         if (selected != null) {
-                            timestampMillis = selected
+                            val utcPicked = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = selected
+                            }
+                            val updatedLocal = Calendar.getInstance().apply {
+                                timeInMillis = timestampMillis
+                                set(Calendar.YEAR, utcPicked.get(Calendar.YEAR))
+                                set(Calendar.MONTH, utcPicked.get(Calendar.MONTH))
+                                set(Calendar.DAY_OF_MONTH, utcPicked.get(Calendar.DAY_OF_MONTH))
+                            }
+                            timestampMillis = updatedLocal.timeInMillis
                         }
                         showDatePicker = false
                     }
@@ -1706,6 +1827,67 @@ private fun EditTransactionSheet(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+
+    // Frosted Glass Material 3 Time Picker Dialog (preserves existing date)
+    if (showTimePicker) {
+        val currentCal = remember(timestampMillis) {
+            Calendar.getInstance().apply { timeInMillis = timestampMillis }
+        }
+        val is24HourFormat = remember(context) { android.text.format.DateFormat.is24HourFormat(context) }
+        val timePickerState = rememberTimePickerState(
+            initialHour = currentCal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = currentCal.get(Calendar.MINUTE),
+            is24Hour = is24HourFormat
+        )
+        KanriGlassDialog(
+            onDismissRequest = { showTimePicker = false },
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "Select Time",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                TimePicker(state = timePickerState)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { showTimePicker = false }) {
+                        Text("Cancel", color = MaterialTheme.colorScheme.outline)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(
+                        onClick = {
+                            haptics.click()
+                            val updatedLocal = Calendar.getInstance().apply {
+                                timeInMillis = timestampMillis
+                                set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                                set(Calendar.MINUTE, timePickerState.minute)
+                                set(Calendar.SECOND, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }
+                            timestampMillis = updatedLocal.timeInMillis
+                            showTimePicker = false
+                        }
+                    ) {
+                        Text("OK", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }

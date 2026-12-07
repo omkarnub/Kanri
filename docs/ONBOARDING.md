@@ -1,9 +1,13 @@
 # Kanri Onboarding & Stepper System
 
-Current Version: **1.20.1** (Build 79)
+Current Version: **1.5.0** (Build 85)
 
 ## 1. Overview
 The Kanri onboarding experience guides new users through permissions, personal profile configuration, and security settings with transparency, privacy assurances, and immediate tactile feedback.
+
+- **v1.5.0 Compact Viewport & Keyboard Focus Fixes (`OnboardingScreen.kt`, `KokonutAvatarPicker.kt`)**:
+  - Wrapped `ProfileSetupStepView` in a vertically scrollable `Column` and compacted Glass avatar proportions (`152.dp` bezel, `112.dp` coin) so the **Continue** CTA remains fully visible without clipping on compact phone viewports (e.g. 360×780dp).
+  - Added `imePadding()` on the onboarding stepper container and `BringIntoViewRequester` around both the Display name field and **Continue** CTA so focusing the field smoothly shifts both above the soft keyboard.
 
 - **Splash Screen Brand Intro (`KanriSplashScreen.kt`)**:
   - Restored the staggered Panchang **KANRI** wordmark reveal with animated underline rule and staggered exit handoff, without the geometric emblem.

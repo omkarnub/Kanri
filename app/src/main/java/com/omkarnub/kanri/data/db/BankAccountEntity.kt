@@ -43,9 +43,20 @@ data class BankAccountEntity(
     val isArchived: Boolean = false,
 
     @ColumnInfo(name = "is_confirmed", defaultValue = "1")
-    val isConfirmed: Boolean = true
+    val isConfirmed: Boolean = true,
+
+    @ColumnInfo(name = "alias_masks", defaultValue = "''")
+    val aliasMasks: String = "",
+
+    @ColumnInfo(name = "is_ignored", defaultValue = "0")
+    val isIgnored: Boolean = false
 ) {
     val displayLabel: String
         get() = nickname?.takeIf { it.isNotBlank() }
             ?: if (accountMask.isNotBlank()) "$bankName $accountMask" else bankName
+
+    fun aliasMaskList(): List<String> =
+        aliasMasks.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
 }

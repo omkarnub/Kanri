@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.omkarnub.kanri.R
+import com.omkarnub.kanri.data.db.BankAccountEntity
 import com.omkarnub.kanri.data.db.CategoryEntity
 import com.omkarnub.kanri.data.db.CounterpartyCategoryMapEntity
 import com.omkarnub.kanri.data.db.KanriDatabase
@@ -85,6 +87,7 @@ class InstantPopupService : Service() {
         const val EXTRA_BANK = "extra_bank"
         const val EXTRA_SOURCE_TYPE = "extra_source_type"
         const val EXTRA_RAW_SMS = "extra_raw_sms"
+        const val EXTRA_ACCOUNT_ID = "extra_account_id"
 
         private const val CHANNEL_ID = "kanri_overlay_service_channel"
         private const val NOTIFICATION_ID = 4001
@@ -144,6 +147,7 @@ class InstantPopupService : Service() {
         val bank = intent.getStringExtra(EXTRA_BANK)
         val sourceType = intent.getStringExtra(EXTRA_SOURCE_TYPE) ?: "UPI"
         val rawSms = intent.getStringExtra(EXTRA_RAW_SMS) ?: ""
+        val extraAccountId = intent.getLongExtra(EXTRA_ACCOUNT_ID, -1L).takeIf { it > 0L }
 
         val secPrefs = com.omkarnub.kanri.data.security.SecurityPreferences.getInstance(this)
         if (secPrefs.isLockEnabled && com.omkarnub.kanri.data.security.SecurityManager.isAppLocked.value) {
@@ -169,7 +173,8 @@ class InstantPopupService : Service() {
             counterparty = counterparty,
             bank = bank,
             sourceType = sourceType,
-            rawSms = rawSms
+            rawSms = rawSms,
+            extraAccountId = extraAccountId
         )
 
         return START_NOT_STICKY
@@ -182,7 +187,8 @@ class InstantPopupService : Service() {
         counterparty: String,
         bank: String?,
         sourceType: String,
-        rawSms: String = ""
+        rawSms: String = "",
+        extraAccountId: Long? = null
     ) {
         removeExistingOverlay()
 
@@ -204,13 +210,13 @@ class InstantPopupService : Service() {
         ).apply {
             gravity = Gravity.CENTER
             flags = flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
-            dimAmount = 0.26f
+            dimAmount = 0.20f
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 com.omkarnub.kanri.ui.theme.GlassCapabilities.isCrossWindowBlurSupported(this@InstantPopupService)
             ) {
                 flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                 val density = resources.displayMetrics.density
-                blurBehindRadius = (34 * density).toInt().coerceIn(28, 120)
+                blurBehindRadius = (56 * density).toInt().coerceIn(48, 160)
             }
         }
 
@@ -258,6 +264,15 @@ class InstantPopupService : Service() {
                     var currentBalance by remember {
                         mutableStateOf<Double?>(null)
                     }
+                    var bankAccounts by remember {
+                        mutableStateOf<List<BankAccountEntity>>(emptyList())
+                    }
+                    var initialAccountId by remember {
+                        mutableStateOf<Long?>(extraAccountId)
+                    }
+                    var initialWallet by remember {
+                        mutableStateOf("ONLINE")
+                    }
 
                     LaunchedEffect(Unit) {
                         val result = withContext(Dispatchers.IO) {
@@ -302,10 +317,13 @@ class InstantPopupService : Service() {
                                     .thenBy { it.name }
                             )
 
-                            // Smart pre-resolution of category, note & current balance
+                            // Smart pre-resolution of category, note, bank accounts & current balance
+                            val confirmedAccounts = db.bankAccountDao().getConfirmedAccountsSync()
                             var foundId: Long? = null
                             var foundNote = ""
                             var foundBal: Double? = null
+                            var foundAccountId: Long? = extraAccountId
+                            var foundWallet = "ONLINE"
 
                             if (rawSms.isNotBlank()) {
                                 foundBal = com.omkarnub.kanri.data.parser.SmsParser.extractBalance(rawSms)
@@ -315,9 +333,17 @@ class InstantPopupService : Service() {
                                 val tx = db.transactionDao().getTransactionById(txId)
                                 foundId = tx?.categoryId
                                 foundNote = tx?.notes ?: ""
+                                foundAccountId = tx?.accountId ?: foundAccountId
+                                foundWallet = tx?.wallet ?: "ONLINE"
                                 if (foundBal == null && tx?.rawSms?.isNotBlank() == true) {
                                     foundBal = com.omkarnub.kanri.data.parser.SmsParser.extractBalance(tx.rawSms)
                                 }
+                            }
+                            if (foundAccountId == null && foundWallet == "ONLINE" && confirmedAccounts.isNotEmpty()) {
+                                val canonicalBank = com.omkarnub.kanri.data.wallet.BankNameNormalizer.normalize(bank)
+                                foundAccountId = confirmedAccounts.firstOrNull {
+                                    canonicalBank.isNotBlank() && it.bankName.equals(canonicalBank, ignoreCase = true)
+                                }?.id
                             }
                             if (foundId == null && counterparty.isNotBlank()) {
                                 val lower = counterparty.trim().lowercase()
@@ -366,17 +392,28 @@ class InstantPopupService : Service() {
                                 }
                             }
 
-                            PreResolutionResult(dynamicallyRankedCats, foundId, foundNote, foundBal)
+                            PreResolutionResult(
+                                categories = dynamicallyRankedCats,
+                                categoryId = foundId,
+                                note = foundNote,
+                                balance = foundBal,
+                                bankAccounts = confirmedAccounts,
+                                accountId = foundAccountId,
+                                wallet = foundWallet
+                            )
                         }
 
                         categories = result.categories
                         initialCategoryId = result.categoryId
                         initialNote = result.note
                         currentBalance = result.balance
+                        bankAccounts = result.bankAccounts
+                        initialAccountId = result.accountId
+                        initialWallet = result.wallet
                     }
 
                     val scrimColor = if (isGlass) {
-                        Color.Black.copy(alpha = 0.45f)
+                        Color.Black.copy(alpha = 0.26f)
                     } else {
                         Color.Black.copy(alpha = 0.55f)
                     }
@@ -404,7 +441,8 @@ class InstantPopupService : Service() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .navigationBarsPadding(),
+                            .navigationBarsPadding()
+                            .imePadding(),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         AnimatedVisibility(
@@ -438,26 +476,83 @@ class InstantPopupService : Service() {
                                 initialCategoryId = initialCategoryId,
                                 initialNote = initialNote,
                                 currentBalance = currentBalance,
-                                onDone = { catId, note ->
-                                    withContext(Dispatchers.IO) {
-                                            if (txId > 0L) {
-                                                val cleanNote = note.trim().ifEmpty { null }
-                                                if (catId != null) {
-                                                    db.transactionDao().updateCategoryAndNotes(txId, catId, cleanNote)
-                                                    if (counterparty.isNotBlank()) {
-                                                        db.transactionDao().updateCategoryForCounterparty(counterparty, catId)
-                                                        db.categoryDao().setMapping(
-                                                            CounterpartyCategoryMapEntity(
-                                                                counterparty = counterparty.trim().lowercase(java.util.Locale.ROOT),
-                                                                categoryId = catId
-                                                            )
+                                bankAccounts = bankAccounts,
+                                initialAccountId = initialAccountId,
+                                initialWallet = initialWallet,
+                                onDone = { catId, note, chosenWallet, chosenAccountId ->
+                                    val (didSwitchSource, updatedBal) = withContext(Dispatchers.IO) {
+                                        if (txId > 0L) {
+                                            val cleanNote = note.trim().ifEmpty { null }
+                                            if (catId != null) {
+                                                db.transactionDao().updateCategoryAndNotes(txId, catId, cleanNote)
+                                                if (counterparty.isNotBlank()) {
+                                                    db.transactionDao().updateCategoryForCounterparty(counterparty, catId)
+                                                    db.categoryDao().setMapping(
+                                                        CounterpartyCategoryMapEntity(
+                                                            counterparty = counterparty.trim().lowercase(java.util.Locale.ROOT),
+                                                            categoryId = catId
                                                         )
-                                                    }
-                                                } else if (cleanNote != null) {
-                                                    db.transactionDao().updateNotes(txId, cleanNote)
+                                                    )
                                                 }
+                                            } else if (cleanNote != null) {
+                                                db.transactionDao().updateNotes(txId, cleanNote)
                                             }
-                                            com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(applicationContext)
+
+                                            // Persist bank account / wallet selection if user kept or switched accounts
+                                            val selectedAcc = if (chosenWallet == "ONLINE" && chosenAccountId != null) {
+                                                bankAccounts.firstOrNull { it.id == chosenAccountId }
+                                            } else null
+                                            val updatedBankName = when {
+                                                chosenWallet == "CASH" -> "Cash"
+                                                selectedAcc != null -> selectedAcc.bankName
+                                                else -> bank
+                                            }
+                                            db.transactionDao().updateAccountAndWallet(
+                                                id = txId,
+                                                wallet = chosenWallet,
+                                                accountId = selectedAcc?.id,
+                                                bank = updatedBankName
+                                            )
+                                        }
+                                        com.omkarnub.kanri.widget.KanriWidgetsUpdater.updateAllWidgets(applicationContext)
+
+                                        val switchedToCash = chosenWallet == "CASH" && initialWallet != "CASH"
+                                        val switchedAccount = chosenWallet == "ONLINE" && chosenAccountId != null && chosenAccountId != initialAccountId
+                                        val switchedBackToOnline = chosenWallet == "ONLINE" && initialWallet != "ONLINE"
+                                        val switched = switchedToCash || switchedAccount || switchedBackToOnline
+
+                                        // Recompute live balance if user switched to a different account or Cash
+                                        val computedBal = when {
+                                            switchedToCash -> {
+                                                val cashOpening = db.walletDao().getBalance("CASH")
+                                                if (cashOpening != null) {
+                                                    val rows = db.transactionDao().getWalletTransactionsSync()
+                                                    com.omkarnub.kanri.data.wallet.WalletBalanceCalculator.balance(
+                                                        wallet = "CASH",
+                                                        openingAmount = cashOpening.openingAmount,
+                                                        openingTimestamp = cashOpening.openingTimestamp,
+                                                        transactions = rows
+                                                    )
+                                                } else null
+                                            }
+                                            (switchedAccount || switchedBackToOnline) && chosenAccountId != null -> {
+                                                val targetAcc = bankAccounts.firstOrNull { it.id == chosenAccountId }
+                                                if (targetAcc != null) {
+                                                    val rows = db.transactionDao().getWalletTransactionsSync()
+                                                    com.omkarnub.kanri.data.wallet.WalletBalanceCalculator.bankAccountBalance(
+                                                        accountId = targetAcc.id,
+                                                        openingAmount = targetAcc.openingBalance,
+                                                        openingTimestamp = targetAcc.openingTimestamp,
+                                                        transactions = rows
+                                                    )
+                                                } else null
+                                            }
+                                            else -> null
+                                        }
+                                        switched to computedBal
+                                    }
+                                    if (didSwitchSource) {
+                                        currentBalance = updatedBal
                                     }
                                 },
                                 onSplitBill = {
@@ -576,6 +671,9 @@ class InstantPopupService : Service() {
         val categories: List<CategoryEntity>,
         val categoryId: Long?,
         val note: String,
-        val balance: Double?
+        val balance: Double?,
+        val bankAccounts: List<BankAccountEntity> = emptyList(),
+        val accountId: Long? = null,
+        val wallet: String = "ONLINE"
     )
 }
