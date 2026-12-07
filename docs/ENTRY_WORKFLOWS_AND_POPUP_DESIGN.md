@@ -1,6 +1,6 @@
 # Entry Workflows & Action Popup Design
 
-**Current Version:** 1.5.0 (Build 85)  
+**Current Version:** 1.5.1 (Build 86)  
 **Last Updated:** 2026-12-08  
 
 ---

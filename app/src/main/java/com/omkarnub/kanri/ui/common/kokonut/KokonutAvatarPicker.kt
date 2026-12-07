@@ -29,9 +29,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -633,6 +635,15 @@ fun KokonutAvatarPicker(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val inputBringIntoViewRequester = remember { BringIntoViewRequester() }
+    var isNameFocused by remember { mutableStateOf(false) }
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    // Re-trigger once the soft keyboard finishes animating (or resizes) so both the text field and Continue stay visible
+    LaunchedEffect(isNameFocused, imeBottomPx) {
+        if (isNameFocused && imeBottomPx > 0) {
+            delay(120L)
+            inputBringIntoViewRequester.bringIntoView()
+        }
+    }
     val bezelSizeDp = if (useGlassCard) 152.dp else AVATAR_BEZEL.dp
     val coinSizeDp = if (useGlassCard) 112.dp else AVATAR_COIN.dp
 
@@ -1145,7 +1156,8 @@ fun KokonutAvatarPicker(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .bringIntoViewRequester(inputBringIntoViewRequester),
+                    .bringIntoViewRequester(inputBringIntoViewRequester)
+                    .padding(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (useGlassCard) 12.dp else 16.dp)
             ) {
                 Column(
@@ -1160,7 +1172,6 @@ fun KokonutAvatarPicker(
                         color = if (useGlassCard) Color.White else (if (dark) Zinc100 else Zinc900)
                     )
 
-                    var isFocused by remember { mutableStateOf(false) }
                     BasicTextField(
                         value = displayName,
                         onValueChange = { if (it.length <= 32) displayName = it },
@@ -1180,9 +1191,9 @@ fun KokonutAvatarPicker(
                             .border(
                                 width = 1.dp,
                                 color = if (useGlassCard) {
-                                    if (isFocused) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.25f)
+                                    if (isNameFocused) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.25f)
                                 } else {
-                                    if (isFocused) (if (dark) Zinc500 else Zinc400) else (if (dark) Zinc800 else Zinc200)
+                                    if (isNameFocused) (if (dark) Zinc500 else Zinc400) else (if (dark) Zinc800 else Zinc200)
                                 },
                                 shape = RoundedCornerShape(10.dp)
                             )
@@ -1191,7 +1202,7 @@ fun KokonutAvatarPicker(
                                 else (if (dark) Zinc900.copy(alpha = 0.35f) else Zinc100.copy(alpha = 0.5f))
                             )
                             .onFocusChanged { focusState ->
-                                isFocused = focusState.isFocused
+                                isNameFocused = focusState.isFocused
                                 if (focusState.isFocused) {
                                     scope.launch {
                                         delay(180L)

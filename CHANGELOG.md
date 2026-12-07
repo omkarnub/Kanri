@@ -5,6 +5,13 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-08
+
+### Fixed
+- **Onboarding Step 1 IME Animation Sync (`KokonutAvatarPicker.kt`)**:
+  - Hoisted Display name focus state (`isNameFocused`) and observed `WindowInsets.ime.getBottom(density)` in a `LaunchedEffect(isNameFocused, imeBottomPx)` so `inputBringIntoViewRequester.bringIntoView()` re-triggers once the soft keyboard finishes animating/resizing (and added `8.dp` bottom margin), ensuring both the Display name field and **Continue** CTA remain unobstructed above full on-screen keyboards.
+- **Version Bump**: Bumped version to `1.5.1` (Build 86).
+
 ## [1.5.0] - 2026-12-08
 
 ### Added
