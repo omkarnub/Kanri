@@ -5,6 +5,22 @@ All notable changes to Kanri will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-08
+
+### Added
+- **30 Dedicated Bank & Fintech Vector Logos (`res/drawable/ic_bank_*.xml`)**:
+  - Added offline vector drawables for `India Post Payments Bank (IPPB)`, `American Express (AMEX)`, `AU SFB`, `Bajaj Finserv`, `Bandhan Bank`, `BharatPe`, `Bank of Maharashtra`, `Central Bank of India`, `Citi Bank`, `DBS Bank`, `Equitas SFB`, `Fi Money`, `Fino Payments Bank`, `Freecharge`, `HSBC`, `Indian Bank`, `Indian Overseas Bank`, `J&K Bank`, `Jupiter`, `MobiKwik`, `Navi`, `Niyo`, `Saraswat Bank`, `Standard Chartered`, `South Indian Bank`, `Slice`, `super.money`, `Tata Neu`, `UCO Bank`, and `Ujjivan SFB` (plus `PayZapp`→`HDFC` and `BOBCARD`→`BOB` icon routing).
+- **Monogram Badges & Installed Payment App Icons (`BankLogoIcon.kt`, `PaymentAppRoutingSheet.kt`)**:
+  - Added `BankLogoResolver.resolveDedicatedDrawableOrNull` and `resolveMonogram` so banks without dedicated vector art (e.g. `Jana SFB`, `TMB`, `DCB`, `CSB`, `Dhanlaxmi`, `ESAF`, `Utkarsh`, `Suryoday`, `Shivalik`, `Unity`, `NSDL`, `Cosmos`, `Kiwi`, `Scapia`, `POP UPI`, `Samsung Wallet`, `KVB`, `KBL`, `CUB`, `PSB`, and regional/co-op banks) render brand-colored monogram circular badges instead of a generic icon.
+  - Added `InstalledAppLogoIcon` loading real launcher icons via `PackageManager.getApplicationIcon(...)` in **Settings → Payment Apps & Routing** with seamless fallback to `BankLogoIcon`.
+- **Unit Tests (`BankLogoResolverTest.kt`)**: Added dedicated logo mapping, precedence, fallback, and monogram badge tests (**353 unit tests across 57 suites**).
+
+### Fixed
+- **Bank Logo Precedence & Monogram Polish (`BankLogoIcon.kt`)**:
+  - Placed `"central bank"` / `"cbi"` before `"bank of india"` (`ic_bank_cbi`), placed `"south indian"` / `"sib"` before `"indian bank"` (`ic_bank_sib`), and excluded `"city union"` / `"janata sahakari"` from Union Bank & Jana SFB matching so `"City Union Bank"` renders `"CUB"` and `"Janata Sahakari Bank"` renders `"JS"`.
+  - Added explicit `"PSB"` monogram for `"Punjab & Sind Bank"` and clamped monogram `lineHeight = fontSize` (`softWrap = false`) for clean vertical centering at compact chip sizes.
+- **Version Bump**: Bumped version to `1.7.0` (Build 88).
+
 ## [1.6.0] - 2026-12-08
 
 ### Added

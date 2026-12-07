@@ -1,6 +1,6 @@
 # Kanri — Comprehensive Application Documentation & System Architecture Manual
 
-**Current Version:** 1.6.0 (Build 87)  
+**Current Version:** 1.7.0 (Build 88)  
 **Package Name:** `com.omkarnub.kanri`  
 **License:** GNU General Public License v3.0 ([GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.en.html))  
 **Target Platform:** Android 8.0+ (API Level 26 through API Level 37)  
@@ -223,7 +223,7 @@ Kanri uses a **dual-engine ingestion architecture**:
 - **Whitelisted Packages:**
   - *UPI & Wallets:* Google Pay, PhonePe, Paytm, Amazon Pay, FamPay, BHIM UPI, CRED, Navi, super.money, MobiKwik, Slice, Jupiter, Fi Money, BharatPe, Freecharge, PayZapp, POP UPI, Kiwi, Samsung Wallet.
   - *Direct Bank Mobile Apps:* HDFC Mobile, ICICI iMobile, SBI YONO, Axis Mobile, Kotak 811, PNB One, BOB World, IDFC Optimus, IndusInd Mobile.
-- **Installed-Only Routing Sheet (`PaymentAppRoutingSheet`):** Queries `PackageManager` for installed supported payment apps and renders only detected apps (or an empty-state card if none are installed).
+- **Installed-Only Routing Sheet (`PaymentAppRoutingSheet`):** Queries `PackageManager` for installed supported payment apps and renders each app's actual system launcher icon via `InstalledAppLogoIcon` (falling back to offline bank/monogram badges if unavailable) or an empty-state card if none are installed.
 - Ignores messaging apps (WhatsApp, Telegram, Signal) to ensure absolute user privacy.
 
 ### 3.4 Watchdog Self-Healing & Boot Auto-Rebinding
@@ -586,9 +586,10 @@ com.omkarnub.kanri/
 ├── ui/                                # Jetpack Compose UI Subsystem
 │   ├── backup/                        # Backup & Restore UI sheets
 │   ├── category/                      # Category manager & trend charts
-│   ├── common/                        # Reusable glass components, shaders, and widgets
+│   ├── common/                        # Reusable glass, shaders, BankLogoIcon (57 vector logos + monograms) & InstalledAppLogoIcon
 │   │   ├── KanriGlass.kt              # Haze glassmorphism modifier & card wrappers
 │   │   ├── GlassBackgroundView.kt     # WebGL/HTML animated backdrop container
+│   │   ├── BankLogoIcon.kt            # Offline bank vector resolver, monogram badges & PackageManager app icons
 │   │   └── agsl/                      # AGSL fragment shader library & renderers
 │   ├── health/                        # Financial Health 0-100 visual breakdown
 │   ├── home/                          # Main home dashboard, balance cards, recent transactions
@@ -648,7 +649,7 @@ com.omkarnub.kanri/
 ./gradlew clean
 ```
 
-### 12.3 Unit & Benchmark Testing Suite (56 Suites, 350 Tests)
+### 12.3 Unit & Benchmark Testing Suite (57 Suites, 353 Tests)
 Kanri maintains comprehensive automated unit test coverage across all financial math, regex parsers, and deduplication logic, alongside a `:benchmark` Macrobenchmark module:
 ```bash
 # Execute complete unit test suite

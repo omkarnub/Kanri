@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.omkarnub.kanri.data.db.KanriDatabase
 import com.omkarnub.kanri.data.notification.PaymentAppPreferences
 import com.omkarnub.kanri.data.notification.PaymentAppRule
-import com.omkarnub.kanri.ui.common.BankLogoIcon
+import com.omkarnub.kanri.ui.common.InstalledAppLogoIcon
 import com.omkarnub.kanri.ui.common.GlassLevel
 import com.omkarnub.kanri.ui.common.KanriGlassCard
 import com.omkarnub.kanri.ui.common.KanriModalBottomSheet
@@ -137,7 +137,7 @@ fun PaymentAppRoutingSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    BankLogoIcon(bankName = rule.app.logoKey, size = 30.dp)
+                                    InstalledAppLogoIcon(packageName = rule.app.packageName, fallbackName = rule.app.logoKey, size = 32.dp)
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
                                         Text(
